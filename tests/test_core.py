@@ -105,6 +105,12 @@ class OptsTest(unittest.TestCase):
         self.assertEqual(self.keys(o)[:2], ["SponsorBlock", "ModifyChapters"])
         self.assertTrue(callable(o["download_ranges"]))
 
+    def test_sponsorblock_needs_ffprobe(self):
+        req = self.req(sponsorblock=True)
+        keys = lambda o: [pp["key"] for pp in o["postprocessors"]]  # noqa: E731
+        self.assertIn("SponsorBlock", keys(media.build_ytdlp_opts(req, "/w", ffmpeg=True)))
+        self.assertNotIn("SponsorBlock", keys(media.build_ytdlp_opts(req, "/w", ffmpeg=True, ffprobe=False)))
+
     def test_playlist(self):
         o = media.build_ytdlp_opts(self.req(playlist=True, items="1-3"), "/w", ffmpeg=True)
         self.assertFalse(o["noplaylist"])

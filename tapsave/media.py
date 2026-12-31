@@ -172,7 +172,7 @@ def audio_format(codec: str, ffmpeg: bool) -> str:
     return "ba/b"
 
 
-def build_ytdlp_opts(req: Request, workdir: str, ffmpeg: bool, site: str = "other") -> dict:
+def build_ytdlp_opts(req: Request, workdir: str, ffmpeg: bool, site: str = "other", ffprobe: bool = True) -> dict:
     audio = req.mode == "audio"
     opts: dict = {
         "paths": {"home": workdir, "temp": os.path.join(workdir, ".tmp")},
@@ -200,7 +200,9 @@ def build_ytdlp_opts(req: Request, workdir: str, ffmpeg: bool, site: str = "othe
     opts.update(cookie_opts(req.cookies))
     pps = opts["postprocessors"]
 
-    if req.sponsorblock and ffmpeg:
+    if req.sponsorblock and ffmpeg and not ffprobe:
+        print("ℹ SponsorBlock needs ffprobe, which was not found; saving the whole video")
+    if req.sponsorblock and ffmpeg and ffprobe:
         cats = req.sb_categories or ["sponsor"]
         pps.append({"key": "SponsorBlock", "categories": cats, "when": "after_filter"})
         pps.append({"key": "ModifyChapters", "remove_sponsor_segments": cats})
@@ -318,7 +320,7 @@ def ytdlp_download(req: Request, url: str, workdir: str, ffmpeg: bool,
     """Download one URL and return (files, {path: vcodec}, title)."""
     import yt_dlp
 
-    opts = build_ytdlp_opts(req, workdir, ffmpeg, site)
+    opts = build_ytdlp_opts(req, workdir, ffmpeg, site, ffprobe=not req.sponsorblock or env.ffprobe_available())
     prog = Progress()
     files: list[str] = []
     opts["progress_hooks"] = [prog.hook]

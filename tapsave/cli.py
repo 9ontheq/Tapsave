@@ -474,6 +474,10 @@ def cmd_sync(args, cfg: dict) -> dict:
                                 files=[shortcut.file_entry(p, sv) for p, sv in files])
 
 
+def _installed(dist: str) -> bool:
+    return _version_of(dist) != "not installed"
+
+
 def _version_of(mod: str) -> str:
     try:
         from importlib.metadata import version
@@ -496,11 +500,13 @@ def cmd_doctor(args, cfg: dict) -> dict:
         ("yt-dlp", _version_of("yt-dlp")),
         ("gallery-dl", _version_of("gallery-dl")),
         ("WebKit JSI", _version_of("yt-dlp-apple-webkit-jsi")),
-        ("pytubefix", _version_of("pytubefix") + onoff("pytubefix")),
+        ("pytubefix", _version_of("pytubefix") + onoff("pytubefix")
+         + (" (cannot be installed on a-Shell)" if env.is_ashell() and not _installed("pytubefix") else "")),
         ("instaloader", _version_of("instaloader") + onoff("instaloader")),
         ("tikwm", ("enabled" if a.get("tikwm", True) else "disabled")),
         ("cobalt", alt.cobalt_check(a.get("cobalt_url", ""))),
-        ("ffmpeg", "yes" if env.ffmpeg_available() else "no"),
+        ("ffmpeg", ("yes" if env.ffmpeg_available() else "no")
+         + ("" if env.ffprobe_available() else ", no ffprobe (SponsorBlock disabled)")),
         ("Safari cookies", "yes" if os.path.exists(env.safari_cookie_file()) else "no"),
         ("Update source", f"{cfg['update']['repo']}@{cfg['update']['branch']}"),
         ("Last check", time.strftime("%m/%d %H:%M", time.localtime(st["checked_at"])) if st.get("checked_at") else "-"),
@@ -510,6 +516,8 @@ def cmd_doctor(args, cfg: dict) -> dict:
     ]
     if st.get("error"):
         rows.append(("Update error", st["error"][:80]))
+    if st.get("deps_failed"):
+        rows.append(("Not installed", ", ".join(st["deps_failed"])))
     text = "\n".join(f"{k}: {v}" for k, v in rows)
     print(text)
     return shortcut.make_result("info", text, title="Diagnostics")
@@ -554,17 +562,21 @@ def cmd_setup(args, cfg: dict) -> dict:
         os.makedirs(d, exist_ok=True)
     if not os.path.exists(config.config_path()):
         env.save_json(config.config_path(), {"video": {"quality": cfg["video"]["quality"]}})
-    rc = env.pip_install(updater.deps_list(), quiet=False)
+    failed = updater.install_deps(quiet=False)
     st = env.load_json(updater.state_path())
     st["deps_at"] = time.time()
+    st["deps_failed"] = failed
     env.save_json(updater.state_path(), st)
-    env.purge_modules(("yt_dlp", "yt_dlp_plugins", "gallery_dl", "pytubefix", "instaloader"))
+    env.purge_modules(updater.MODULES)
     result = cmd_doctor(args, cfg)
-    if rc != 0:
+    fatal, note = updater.describe_failures(failed)
+    if fatal:
         result["status"] = "error"
-        result["message"] = "pip install failed. Check your connection and run setup again.\n\n" + result["message"]
+        result["title"] = "Setup failed"
     else:
         result["title"] = "Setup complete"
+    if note:
+        result["message"] = note + "\n\n" + result["message"]
     return result
 
 

@@ -18,6 +18,15 @@ def route(url):
 
 
 class PlanTest(unittest.TestCase):
+    def setUp(self):
+        p = mock.patch.object(sites, "_importable", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_pytubefix_only_when_installed(self):
+        with mock.patch.object(sites, "_importable", return_value=False):
+            self.assertEqual(sites.plan("video", route("https://youtu.be/abc"), {}), [YTDLP])
+
     def test_youtube_gets_pytubefix(self):
         r = route("https://youtu.be/abc")
         self.assertEqual(sites.plan("video", r, {}), [YTDLP, PYTUBE])
@@ -297,6 +306,9 @@ class CobaltTest(unittest.TestCase):
 # ---------------------------------------------------------------- fallback order on failure
 class FallbackTest(unittest.TestCase):
     def setUp(self):
+        p = mock.patch.object(sites, "_importable", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.env = mock.patch.dict(os.environ, {"TAPSAVE_DATA": self.tmp.name, "TAPSAVE_ASHELL": "0"})
         self.env.start()

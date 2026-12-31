@@ -188,6 +188,57 @@ class SubsTest(TempEnv):
         self.assertEqual((sent["res"]["status"], sent["res"]["message"]), ("info", "No new videos."))
 
 
+# ---------------------------------------------------------------- dependencies
+class DepsTest(unittest.TestCase):
+    def test_one_by_one_after_failure(self):
+        from tapsave import updater
+        calls = []
+
+        def pip(pkgs):
+            calls.append(list(pkgs))
+            return 1 if "segno" in pkgs else 0
+        with mock.patch.object(env, "is_ashell", return_value=True):
+            failed = updater.install_deps(installer=pip)
+        self.assertEqual(failed, ["segno"])
+        self.assertEqual(calls[0], updater.DEPS)
+        self.assertEqual(len(calls), 1 + len(updater.DEPS))
+        self.assertNotIn("pytubefix", updater.DEPS)
+
+    def test_no_retry_when_ok(self):
+        from tapsave import updater
+        calls = []
+        self.assertEqual(updater.install_deps(installer=lambda p: calls.append(p) or 0), [])
+        self.assertEqual(len(calls), 1)
+
+    def test_describe(self):
+        from tapsave import updater
+        self.assertEqual(updater.describe_failures([]), (False, ""))
+        fatal, msg = updater.describe_failures(["segno"])
+        self.assertFalse(fatal)
+        self.assertIn("segno", msg)
+        self.assertTrue(updater.describe_failures(["yt-dlp", "segno"])[0])
+
+
+class SetupTest(TempEnv):
+    def test_optional_failure_is_not_an_error(self):
+        from tapsave import updater
+        sent = {}
+        with mock.patch.object(updater, "install_deps", return_value=["instaloader"]), \
+                mock.patch.object(shortcut, "send", side_effect=lambda n, r: sent.update(res=r)):
+            cli.main(["setup"])
+        self.assertEqual((sent["res"]["status"], sent["res"]["title"]), ("info", "Setup complete"))
+        self.assertIn("Could not install: instaloader", sent["res"]["message"])
+        self.assertIn("Not installed: instaloader", sent["res"]["message"])
+
+    def test_required_failure_is_an_error(self):
+        from tapsave import updater
+        sent = {}
+        with mock.patch.object(updater, "install_deps", return_value=["yt-dlp"]), \
+                mock.patch.object(shortcut, "send", side_effect=lambda n, r: sent.update(res=r)):
+            cli.main(["setup"])
+        self.assertEqual(sent["res"]["status"], "error")
+
+
 # ---------------------------------------------------------------- thumbnails / QR
 class ExtrasTest(unittest.TestCase):
     def test_youtube_urls(self):

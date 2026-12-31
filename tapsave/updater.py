@@ -22,10 +22,15 @@ import urllib.request
 
 from . import INSTALL_DIR, __version__, env
 
-DEPS = ["yt-dlp", "yt-dlp-ejs", "yt-dlp-apple-webkit-jsi", "gallery-dl", "pytubefix", "instaloader",
-        "segno", "mutagen", "certifi"]
-# The WebKit plugin is only needed on iOS
+# Needed for Tapsave to work at all
+DEPS_REQUIRED = ["yt-dlp", "gallery-dl", "mutagen", "certifi"]
+# Extra features; a failure here only disables that feature
+DEPS_OPTIONAL = ["yt-dlp-ejs", "yt-dlp-apple-webkit-jsi", "instaloader", "segno"]
+DEPS = DEPS_REQUIRED + DEPS_OPTIONAL
+# The WebKit plugin is only needed on iOS. pytubefix is not installed: since version 10 it needs
+# Node.js and aiohttp, which a-Shell cannot install. It is still used when installed by hand elsewhere.
 DEPS_NON_IOS = [p for p in DEPS if p != "yt-dlp-apple-webkit-jsi"]
+MODULES = ("yt_dlp", "yt_dlp_plugins", "gallery_dl", "pytubefix", "instaloader", "segno", "mutagen")
 
 USER_AGENT = "tapsave-updater"
 
@@ -194,6 +199,29 @@ def deps_list() -> list[str]:
     return DEPS if env.is_ashell() else DEPS_NON_IOS
 
 
+def install_deps(quiet: bool = True, installer=None) -> list[str]:
+    """pip install --upgrade all dependencies. Returns the packages that failed.
+
+    pip installs nothing when one package fails, so after a failure each package is tried on its own."""
+    pip = installer or (lambda pkgs: env.pip_install(pkgs, quiet=quiet))
+    pkgs = deps_list()
+    if pip(pkgs) == 0:
+        return []
+    print("[tapsave] pip failed; installing the packages one by one to find the problem", file=sys.stderr)
+    return [p for p in pkgs if pip([p]) != 0]
+
+
+def describe_failures(failed: list[str]) -> tuple[bool, str]:
+    """(fatal, message) for packages that could not be installed."""
+    if not failed:
+        return False, ""
+    required = [p for p in failed if p in DEPS_REQUIRED]
+    msg = "Could not install: " + ", ".join(failed) + "."
+    if required:
+        return True, msg + " Tapsave needs these. Check the connection and run setup again."
+    return False, msg + " The related features are unavailable; everything else works."
+
+
 def update_deps(force: bool = False, cfg: dict | None = None) -> bool:
     """Upgrade dependencies with pip if the interval has passed. Returns True if an upgrade ran."""
     st = env.load_json(state_path())
@@ -201,11 +229,12 @@ def update_deps(force: bool = False, cfg: dict | None = None) -> bool:
     if not force and (not hours or time.time() - st.get("deps_at", 0) < hours * 3600):
         return False
     print("[tapsave] upgrading yt-dlp and other dependencies...")
-    rc = env.pip_install(deps_list())
+    failed = install_deps()
     st["deps_at"] = time.time()
-    st["deps_rc"] = rc
+    st["deps_failed"] = failed
+    st.pop("deps_rc", None)
     env.save_json(state_path(), st)
-    env.purge_modules(("yt_dlp", "yt_dlp_plugins", "gallery_dl", "pytubefix", "instaloader"))
+    env.purge_modules(MODULES)
     return True
 
 

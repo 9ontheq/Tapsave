@@ -197,6 +197,17 @@ def ffmpeg_available() -> bool:
         return False
 
 
+def ffprobe_available() -> bool:
+    """SponsorBlock needs ffprobe to read the video length."""
+    try:
+        import yt_dlp
+        from yt_dlp.postprocessor.ffmpeg import FFmpegPostProcessor
+        with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
+            return bool(FFmpegPostProcessor(ydl).probe_available)
+    except Exception:
+        return False
+
+
 def purge_modules(prefixes: tuple[str, ...]) -> None:
     """Drop imported modules so packages upgraded by pip are re-imported in this process."""
     for name in list(sys.modules):

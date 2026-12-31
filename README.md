@@ -60,7 +60,6 @@ Design choices:
 Main dependencies, all installed with pip on first run:
 [yt-dlp](https://github.com/yt-dlp/yt-dlp),
 [gallery-dl](https://github.com/mikf/gallery-dl),
-[pytubefix](https://github.com/JuanBindez/pytubefix),
 [instaloader](https://github.com/instaloader/instaloader),
 [segno](https://github.com/heuer/segno),
 [mutagen](https://github.com/quodlibet/mutagen) and
@@ -125,7 +124,9 @@ at most once every 24 hours. When the version there is newer, it downloads the r
 replaces `~/Documents/tapsave`, keeping the previous version in `~/Documents/tapsave.bak`. The new version
 is used from the next run.
 
-The dependencies are upgraded every 72 hours. If a download fails in a way that looks like a site change,
+The dependencies are upgraded every 72 hours. If pip fails, each package is retried on its own, so one
+package that cannot be installed does not block the others. More > Diagnostics lists packages that
+could not be installed. If a download fails in a way that looks like a site change,
 yt-dlp is upgraded right away and the download is retried once.
 
 To update immediately, choose More > Update in the shortcut, or run `tapsave update`. To go back to the
@@ -183,7 +184,7 @@ tapsave audio URL -a mp3
 tapsave video URL --playlist --items 1-10
 tapsave auto URL                 # decide between video and images
 tapsave gallery URL              # images with gallery-dl
-tapsave video URL --engine pytubefix
+tapsave video URL --engine tikwm
 tapsave info URL
 tapsave thumb URL
 tapsave short URL | tapsave clean URL | tapsave expand URL | tapsave qr URL --short
@@ -217,7 +218,7 @@ the keys you set override the defaults. Single values can also be set from the c
 | `links.services` | `["isgd", "dagd", "vgd", "ulvis"]` | Link shorteners, in the order they are tried. |
 | `links.clean_before_shorten` | `true` | Remove tracking parameters before shortening. |
 | `alt.enabled` | `true` | Use fallback engines when yt-dlp fails. |
-| `alt.pytubefix`, `alt.instaloader`, `alt.tikwm`, `alt.direct` | `true` | Enable individual fallback engines. |
+| `alt.instaloader`, `alt.tikwm`, `alt.direct`, `alt.pytubefix` | `true` | Enable individual fallback engines. |
 | `alt.cobalt_url`, `alt.cobalt_api_key` | `""` | A cobalt instance to use as the last fallback. |
 | `cookies` | `"auto"` | `auto`, `safari`, `none`, or the path to a cookies.txt file. |
 | `keep_copy` | `false` | Keep a copy of every download in `tapsave-data/library`. |
@@ -238,7 +239,7 @@ yt-dlp is used for most sites. For social media, the URL decides which tool is t
 | `instagram.com/p/...` | gallery-dl, yt-dlp, instaloader |
 | `instagram.com/stories/...` | gallery-dl (needs login) |
 | `x.com/.../status/...` | yt-dlp, gallery-dl |
-| `youtube.com`, `youtu.be` | yt-dlp, pytubefix |
+| `youtube.com`, `youtu.be` | yt-dlp |
 | Direct links to `.mp4`, `.m3u8`, `.mp3` and similar | yt-dlp, direct |
 
 Short links (`vm.tiktok.com`, `instagram.com/share/...`, `t.co` and others) are resolved first, and
@@ -249,8 +250,6 @@ More > Try another engine, or pass `--engine` on the command line.
 
 Notes on the fallback engines:
 
-- pytubefix is an independent YouTube implementation. It works for many videos, but YouTube's PO token
-  checks make it fail with HTTP 403 on others, often longer ones.
 - instaloader needs a login for most posts. It uses the cookies from More > Log in.
 - tikwm is a free public API with a rate limit of roughly one request per second.
 - direct downloads plain files over HTTP and HLS streams with ffmpeg.
@@ -259,6 +258,10 @@ Notes on the fallback engines:
   or use one that gives you an API key, then set `alt.cobalt_url` and, if needed, `alt.cobalt_api_key`.
 
 Section clipping, SponsorBlock and subtitles only work with yt-dlp.
+
+pytubefix, an independent YouTube library, is supported as a fallback for YouTube when it is installed,
+but it is not installed automatically: since version 10 it needs Node.js and aiohttp, which cannot be
+installed in a-Shell.
 
 Other tools that were considered and left out: youtube-dl (no longer maintained), you-get (rarely
 updated), Invidious and Piped (instances are blocked by YouTube), lux and N_m3u8DL-RE (Go and .NET
@@ -359,7 +362,7 @@ More > Diagnostics shows the installed versions, ffmpeg, cookies and the update 
 The code does not depend on iOS and the tests run anywhere:
 
 ```sh
-pip install yt-dlp gallery-dl pytubefix instaloader segno mutagen
+pip install yt-dlp gallery-dl instaloader segno mutagen pytubefix
 python3 -m unittest discover -s tests
 TAPSAVE_DATA=/tmp/tapsave python3 tapsave.py video URL
 ```
@@ -370,7 +373,7 @@ TAPSAVE_DATA=/tmp/tapsave python3 tapsave.py video URL
 | `tapsave/cli.py` | Commands and the exchange with the shortcut. |
 | `tapsave/media.py` | yt-dlp and gallery-dl, format selection, the fallback chain. |
 | `tapsave/sites.py` | Per-site routing, short links, login hints. |
-| `tapsave/alt.py` | Fallback engines: pytubefix, instaloader, tikwm, direct, cobalt. |
+| `tapsave/alt.py` | Fallback engines: instaloader, tikwm, direct, cobalt, pytubefix. |
 | `tapsave/convert.py` | ffmpeg conversions. |
 | `tapsave/subs.py` | Subscriptions. |
 | `tapsave/links.py` | Shortening, cleaning and expanding links. |
@@ -436,4 +439,4 @@ are welcome. Please run the tests before opening one.
 
 Tapsave installs its dependencies with pip and does not include their code. They have their own
 licenses: yt-dlp is under the Unlicense, gallery-dl under GPL-2.0-only, mutagen under GPL-2.0-or-later,
-instaloader and pytubefix under MIT, segno under BSD-3-Clause and certifi under MPL-2.0.
+instaloader under MIT, segno under BSD-3-Clause and certifi under MPL-2.0.

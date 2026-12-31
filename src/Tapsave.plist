@@ -11939,8 +11939,6 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<integer>0</integer>
 				<key>WFMenuItems</key>
 				<array>
-					<string>pytubefix: video (YouTube)</string>
-					<string>pytubefix: audio (YouTube)</string>
 					<string>instaloader (Instagram)</string>
 					<string>tikwm (TikTok)</string>
 					<string>tikwm: music only (TikTok)</string>
@@ -11965,7 +11963,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>pytubefix: video (YouTube)</string>
+				<string>instaloader (Instagram)</string>
 			</dict>
 		</dict>
 		<dict>
@@ -11982,7 +11980,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>video --engine pytubefix</string>
+						<string>auto --engine instaloader</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12026,7 +12024,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>pytubefix: audio (YouTube)</string>
+				<string>tikwm (TikTok)</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12043,7 +12041,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>audio -a m4a --engine pytubefix</string>
+						<string>auto --engine tikwm</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12087,7 +12085,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>instaloader (Instagram)</string>
+				<string>tikwm: music only (TikTok)</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12104,7 +12102,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>auto --engine instaloader</string>
+						<string>audio -a best --engine tikwm</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12148,7 +12146,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>tikwm (TikTok)</string>
+				<string>Direct link (.mp4 / .m3u8 / .mp3)</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12165,7 +12163,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>auto --engine tikwm</string>
+						<string>video --engine direct</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12209,7 +12207,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>tikwm: music only (TikTok)</string>
+				<string>cobalt: video</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12226,7 +12224,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>audio -a best --engine tikwm</string>
+						<string>video --engine cobalt</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12270,7 +12268,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>Direct link (.mp4 / .m3u8 / .mp3)</string>
+				<string>cobalt: audio</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12287,7 +12285,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>video --engine direct</string>
+						<string>audio -a m4a --engine cobalt</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12331,128 +12329,6 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>cobalt: video</string>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.gettext</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>UUID</key>
-				<string>65BC84D7-D376-5532-91D7-897EC3323AC0</string>
-				<key>WFTextActionText</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>attachmentsByRange</key>
-						<dict/>
-						<key>string</key>
-						<string>video --engine cobalt</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
-				</dict>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.setvariable</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>UUID</key>
-				<string>AF49D4C3-B203-572B-998C-5FA29009896E</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>Text</string>
-						<key>OutputUUID</key>
-						<string>65BC84D7-D376-5532-91D7-897EC3323AC0</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-				<key>WFVariableName</key>
-				<string>args</string>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.choosefrommenu</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>GroupingIdentifier</key>
-				<string>30456A4A-79AB-5F2B-9574-2D3F93BF3A02</string>
-				<key>UUID</key>
-				<string>62447DBD-8353-51FD-A8E6-A418C05DC333</string>
-				<key>WFControlFlowMode</key>
-				<integer>1</integer>
-				<key>WFMenuItemTitle</key>
-				<string>cobalt: audio</string>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.gettext</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>UUID</key>
-				<string>1FBFC91B-5F36-579E-898D-05FAA870C7B5</string>
-				<key>WFTextActionText</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>attachmentsByRange</key>
-						<dict/>
-						<key>string</key>
-						<string>audio -a m4a --engine cobalt</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
-				</dict>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.setvariable</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>UUID</key>
-				<string>75AABAED-1175-5428-AADA-4585CCA60F03</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>Text</string>
-						<key>OutputUUID</key>
-						<string>1FBFC91B-5F36-579E-898D-05FAA870C7B5</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-				<key>WFVariableName</key>
-				<string>args</string>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.choosefrommenu</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>GroupingIdentifier</key>
-				<string>30456A4A-79AB-5F2B-9574-2D3F93BF3A02</string>
-				<key>UUID</key>
-				<string>AA8B6B6A-B0A0-5AEC-ABA7-A61DD755F0E2</string>
-				<key>WFControlFlowMode</key>
-				<integer>1</integer>
-				<key>WFMenuItemTitle</key>
 				<string>Set the cobalt server</string>
 			</dict>
 		</dict>
@@ -12462,7 +12338,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>C4491E56-6776-51B7-B88B-7716B09D9D2E</string>
+				<string>65BC84D7-D376-5532-91D7-897EC3323AC0</string>
 				<key>WFAskActionDefaultAnswer</key>
 				<string>https://</string>
 				<key>WFAskActionPrompt</key>
@@ -12477,7 +12353,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>64A243EA-2CCE-56D3-BAC8-26F2ECE97F0F</string>
+				<string>AF49D4C3-B203-572B-998C-5FA29009896E</string>
 				<key>WFTextActionText</key>
 				<dict>
 					<key>Value</key>
@@ -12489,7 +12365,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 								<key>OutputName</key>
 								<string>Provided Input</string>
 								<key>OutputUUID</key>
-								<string>C4491E56-6776-51B7-B88B-7716B09D9D2E</string>
+								<string>65BC84D7-D376-5532-91D7-897EC3323AC0</string>
 								<key>Type</key>
 								<string>ActionOutput</string>
 							</dict>
@@ -12508,7 +12384,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>F2A3E218-43B5-5409-8BB8-B1FA03765B3E</string>
+				<string>62447DBD-8353-51FD-A8E6-A418C05DC333</string>
 				<key>WFInput</key>
 				<dict>
 					<key>Value</key>
@@ -12516,7 +12392,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>OutputName</key>
 						<string>Text</string>
 						<key>OutputUUID</key>
-						<string>64A243EA-2CCE-56D3-BAC8-26F2ECE97F0F</string>
+						<string>AF49D4C3-B203-572B-998C-5FA29009896E</string>
 						<key>Type</key>
 						<string>ActionOutput</string>
 					</dict>
@@ -12535,9 +12411,131 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>GroupingIdentifier</key>
 				<string>30456A4A-79AB-5F2B-9574-2D3F93BF3A02</string>
 				<key>UUID</key>
-				<string>5B5727FC-88C0-5A93-8F17-6C9A72FAEAED</string>
+				<string>1FBFC91B-5F36-579E-898D-05FAA870C7B5</string>
 				<key>WFControlFlowMode</key>
 				<integer>2</integer>
+			</dict>
+		</dict>
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.choosefrommenu</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>GroupingIdentifier</key>
+				<string>41FBF029-904D-5C07-A5D8-4D458AFAA89B</string>
+				<key>UUID</key>
+				<string>75AABAED-1175-5428-AADA-4585CCA60F03</string>
+				<key>WFControlFlowMode</key>
+				<integer>1</integer>
+				<key>WFMenuItemTitle</key>
+				<string>↻ Resume last download</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.gettext</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>UUID</key>
+				<string>AA8B6B6A-B0A0-5AEC-ABA7-A61DD755F0E2</string>
+				<key>WFTextActionText</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>attachmentsByRange</key>
+						<dict/>
+						<key>string</key>
+						<string>resume</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenString</string>
+				</dict>
+			</dict>
+		</dict>
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.setvariable</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>UUID</key>
+				<string>C4491E56-6776-51B7-B88B-7716B09D9D2E</string>
+				<key>WFInput</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>OutputName</key>
+						<string>Text</string>
+						<key>OutputUUID</key>
+						<string>AA8B6B6A-B0A0-5AEC-ABA7-A61DD755F0E2</string>
+						<key>Type</key>
+						<string>ActionOutput</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenAttachment</string>
+				</dict>
+				<key>WFVariableName</key>
+				<string>args</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.choosefrommenu</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>GroupingIdentifier</key>
+				<string>41FBF029-904D-5C07-A5D8-4D458AFAA89B</string>
+				<key>UUID</key>
+				<string>64A243EA-2CCE-56D3-BAC8-26F2ECE97F0F</string>
+				<key>WFControlFlowMode</key>
+				<integer>1</integer>
+				<key>WFMenuItemTitle</key>
+				<string>⬆️ Update</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.gettext</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>UUID</key>
+				<string>F2A3E218-43B5-5409-8BB8-B1FA03765B3E</string>
+				<key>WFTextActionText</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>attachmentsByRange</key>
+						<dict/>
+						<key>string</key>
+						<string>update</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenString</string>
+				</dict>
+			</dict>
+		</dict>
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.setvariable</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>UUID</key>
+				<string>5B5727FC-88C0-5A93-8F17-6C9A72FAEAED</string>
+				<key>WFInput</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>OutputName</key>
+						<string>Text</string>
+						<key>OutputUUID</key>
+						<string>F2A3E218-43B5-5409-8BB8-B1FA03765B3E</string>
+						<key>Type</key>
+						<string>ActionOutput</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenAttachment</string>
+				</dict>
+				<key>WFVariableName</key>
+				<string>args</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12552,7 +12550,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>↻ Resume last download</string>
+				<string>🕘 History</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12569,7 +12567,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>resume</string>
+						<string>history -n 15</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12613,7 +12611,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>⬆️ Update</string>
+				<string>🩺 Diagnostics</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12630,7 +12628,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>update</string>
+						<string>doctor</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12674,53 +12672,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>🕘 History</string>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.gettext</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>UUID</key>
-				<string>6E2622C9-C502-5A2C-B823-1A0E84BF5F6C</string>
-				<key>WFTextActionText</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>attachmentsByRange</key>
-						<dict/>
-						<key>string</key>
-						<string>history -n 15</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
-				</dict>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.setvariable</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>UUID</key>
-				<string>A4FE882E-C8D3-5B1F-A51B-07C838FE6F58</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>Text</string>
-						<key>OutputUUID</key>
-						<string>6E2622C9-C502-5A2C-B823-1A0E84BF5F6C</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-				<key>WFVariableName</key>
-				<string>args</string>
+				<string>🔑 Log in (Safari cookies)</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12729,13 +12681,37 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>41FBF029-904D-5C07-A5D8-4D458AFAA89B</string>
+				<string>6E2622C9-C502-5A2C-B823-1A0E84BF5F6C</string>
+				<key>UUID</key>
+				<string>A4FE882E-C8D3-5B1F-A51B-07C838FE6F58</string>
+				<key>WFControlFlowMode</key>
+				<integer>0</integer>
+				<key>WFMenuItems</key>
+				<array>
+					<string>Instagram</string>
+					<string>TikTok</string>
+					<string>X (Twitter)</string>
+					<string>YouTube</string>
+					<string>Facebook</string>
+					<string>Other (enter a URL)</string>
+				</array>
+				<key>WFMenuPrompt</key>
+				<string>Site to log in to (afterwards swipe from the left edge back to a-Shell and run the shortcut again)</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.choosefrommenu</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
+				<key>GroupingIdentifier</key>
+				<string>6E2622C9-C502-5A2C-B823-1A0E84BF5F6C</string>
 				<key>UUID</key>
 				<string>C190D62C-9B05-5720-A30A-BC31F35A0F53</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>🩺 Diagnostics</string>
+				<string>Instagram</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12752,7 +12728,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>doctor</string>
+						<string>https://www.instagram.com/accounts/login/</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12781,7 +12757,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 					<string>WFTextTokenAttachment</string>
 				</dict>
 				<key>WFVariableName</key>
-				<string>args</string>
+				<string>loginURL</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12790,37 +12766,59 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>41FBF029-904D-5C07-A5D8-4D458AFAA89B</string>
+				<string>6E2622C9-C502-5A2C-B823-1A0E84BF5F6C</string>
 				<key>UUID</key>
 				<string>DEE5165E-BED2-5A7E-971E-E7F0EB73CC63</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>🔑 Log in (Safari cookies)</string>
+				<string>TikTok</string>
 			</dict>
 		</dict>
 		<dict>
 			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.choosefrommenu</string>
+			<string>is.workflow.actions.gettext</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
-				<key>GroupingIdentifier</key>
+				<key>UUID</key>
 				<string>95B2106D-7327-56E3-9D93-BEBECE5C14A8</string>
+				<key>WFTextActionText</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>attachmentsByRange</key>
+						<dict/>
+						<key>string</key>
+						<string>https://www.tiktok.com/login</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenString</string>
+				</dict>
+			</dict>
+		</dict>
+		<dict>
+			<key>WFWorkflowActionIdentifier</key>
+			<string>is.workflow.actions.setvariable</string>
+			<key>WFWorkflowActionParameters</key>
+			<dict>
 				<key>UUID</key>
 				<string>C0539D5B-0355-581C-A741-6B414CE914F3</string>
-				<key>WFControlFlowMode</key>
-				<integer>0</integer>
-				<key>WFMenuItems</key>
-				<array>
-					<string>Instagram</string>
-					<string>TikTok</string>
-					<string>X (Twitter)</string>
-					<string>YouTube</string>
-					<string>Facebook</string>
-					<string>Other (enter a URL)</string>
-				</array>
-				<key>WFMenuPrompt</key>
-				<string>Site to log in to (afterwards swipe from the left edge back to a-Shell and run the shortcut again)</string>
+				<key>WFInput</key>
+				<dict>
+					<key>Value</key>
+					<dict>
+						<key>OutputName</key>
+						<string>Text</string>
+						<key>OutputUUID</key>
+						<string>95B2106D-7327-56E3-9D93-BEBECE5C14A8</string>
+						<key>Type</key>
+						<string>ActionOutput</string>
+					</dict>
+					<key>WFSerializationType</key>
+					<string>WFTextTokenAttachment</string>
+				</dict>
+				<key>WFVariableName</key>
+				<string>loginURL</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12829,13 +12827,13 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>95B2106D-7327-56E3-9D93-BEBECE5C14A8</string>
+				<string>6E2622C9-C502-5A2C-B823-1A0E84BF5F6C</string>
 				<key>UUID</key>
 				<string>03C2896E-A4BC-5874-AE5C-7E18E75EB21C</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>Instagram</string>
+				<string>X (Twitter)</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12852,7 +12850,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>https://www.instagram.com/accounts/login/</string>
+						<string>https://x.com/i/flow/login</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12890,13 +12888,13 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>95B2106D-7327-56E3-9D93-BEBECE5C14A8</string>
+				<string>6E2622C9-C502-5A2C-B823-1A0E84BF5F6C</string>
 				<key>UUID</key>
 				<string>4B7097E4-FC03-53A0-8CF6-A7A3DCAD149A</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>TikTok</string>
+				<string>YouTube</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12913,7 +12911,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>https://www.tiktok.com/login</string>
+						<string>https://accounts.google.com/ServiceLogin?service=youtube</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -12951,13 +12949,13 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>95B2106D-7327-56E3-9D93-BEBECE5C14A8</string>
+				<string>6E2622C9-C502-5A2C-B823-1A0E84BF5F6C</string>
 				<key>UUID</key>
 				<string>F41437AD-A2F6-52F4-9739-E71BFD1F5160</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>X (Twitter)</string>
+				<string>Facebook</string>
 			</dict>
 		</dict>
 		<dict>
@@ -12974,7 +12972,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>https://x.com/i/flow/login</string>
+						<string>https://www.facebook.com/login</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -13012,34 +13010,28 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>95B2106D-7327-56E3-9D93-BEBECE5C14A8</string>
+				<string>6E2622C9-C502-5A2C-B823-1A0E84BF5F6C</string>
 				<key>UUID</key>
 				<string>F132C175-8D66-5441-8066-270826630A4F</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>YouTube</string>
+				<string>Other (enter a URL)</string>
 			</dict>
 		</dict>
 		<dict>
 			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.gettext</string>
+			<string>is.workflow.actions.ask</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
 				<string>D1453A65-FB21-5FE7-B3CA-E5268F422308</string>
-				<key>WFTextActionText</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>attachmentsByRange</key>
-						<dict/>
-						<key>string</key>
-						<string>https://accounts.google.com/ServiceLogin?service=youtube</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
-				</dict>
+				<key>WFAskActionDefaultAnswer</key>
+				<string>https://</string>
+				<key>WFAskActionPrompt</key>
+				<string>URL of the site to log in to</string>
+				<key>WFInputType</key>
+				<string>Text</string>
 			</dict>
 		</dict>
 		<dict>
@@ -13054,7 +13046,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 					<key>Value</key>
 					<dict>
 						<key>OutputName</key>
-						<string>Text</string>
+						<string>Provided Input</string>
 						<key>OutputUUID</key>
 						<string>D1453A65-FB21-5FE7-B3CA-E5268F422308</string>
 						<key>Type</key>
@@ -13073,125 +13065,9 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>GroupingIdentifier</key>
-				<string>95B2106D-7327-56E3-9D93-BEBECE5C14A8</string>
+				<string>6E2622C9-C502-5A2C-B823-1A0E84BF5F6C</string>
 				<key>UUID</key>
 				<string>77AA3C0E-15C5-5D22-A3F6-D028B7E3035E</string>
-				<key>WFControlFlowMode</key>
-				<integer>1</integer>
-				<key>WFMenuItemTitle</key>
-				<string>Facebook</string>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.gettext</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>UUID</key>
-				<string>4FCC95AE-97D1-5A8E-A34E-5D84359034FB</string>
-				<key>WFTextActionText</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>attachmentsByRange</key>
-						<dict/>
-						<key>string</key>
-						<string>https://www.facebook.com/login</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenString</string>
-				</dict>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.setvariable</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>UUID</key>
-				<string>F717C208-01BE-5D3C-AD08-FAA83AB1F28E</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>Text</string>
-						<key>OutputUUID</key>
-						<string>4FCC95AE-97D1-5A8E-A34E-5D84359034FB</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-				<key>WFVariableName</key>
-				<string>loginURL</string>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.choosefrommenu</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>GroupingIdentifier</key>
-				<string>95B2106D-7327-56E3-9D93-BEBECE5C14A8</string>
-				<key>UUID</key>
-				<string>1FF2BA2D-35B6-5213-9909-2AC48833695C</string>
-				<key>WFControlFlowMode</key>
-				<integer>1</integer>
-				<key>WFMenuItemTitle</key>
-				<string>Other (enter a URL)</string>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.ask</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>UUID</key>
-				<string>F129947E-B2C4-5294-B77F-33E3BD8A5987</string>
-				<key>WFAskActionDefaultAnswer</key>
-				<string>https://</string>
-				<key>WFAskActionPrompt</key>
-				<string>URL of the site to log in to</string>
-				<key>WFInputType</key>
-				<string>Text</string>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.setvariable</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>UUID</key>
-				<string>2D587280-7105-5812-89F1-D9967FDCA6E2</string>
-				<key>WFInput</key>
-				<dict>
-					<key>Value</key>
-					<dict>
-						<key>OutputName</key>
-						<string>Provided Input</string>
-						<key>OutputUUID</key>
-						<string>F129947E-B2C4-5294-B77F-33E3BD8A5987</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
-					</dict>
-					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
-				</dict>
-				<key>WFVariableName</key>
-				<string>loginURL</string>
-			</dict>
-		</dict>
-		<dict>
-			<key>WFWorkflowActionIdentifier</key>
-			<string>is.workflow.actions.choosefrommenu</string>
-			<key>WFWorkflowActionParameters</key>
-			<dict>
-				<key>GroupingIdentifier</key>
-				<string>95B2106D-7327-56E3-9D93-BEBECE5C14A8</string>
-				<key>UUID</key>
-				<string>F9EF7165-E8AD-50E6-BF93-7589FD3BA006</string>
 				<key>WFControlFlowMode</key>
 				<integer>2</integer>
 			</dict>
@@ -13202,7 +13078,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>63B53B06-90C7-545C-94E8-FB8CC36EB328</string>
+				<string>4FCC95AE-97D1-5A8E-A34E-5D84359034FB</string>
 				<key>WFAppIdentifier</key>
 				<string>AsheKube.app.a-Shell</string>
 				<key>WFSelectedApp</key>
@@ -13222,7 +13098,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>A0592E5F-4F19-5F49-A303-F4B74B05BB28</string>
+				<string>F717C208-01BE-5D3C-AD08-FAA83AB1F28E</string>
 				<key>WFDelayTime</key>
 				<integer>1</integer>
 			</dict>
@@ -13235,7 +13111,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>ShowWhenRun</key>
 				<false/>
 				<key>UUID</key>
-				<string>C62BB80F-CF3A-57EF-B1B7-C5C2F5944F1A</string>
+				<string>1FF2BA2D-35B6-5213-9909-2AC48833695C</string>
 				<key>command</key>
 				<dict>
 					<key>Value</key>
@@ -13268,7 +13144,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>31B65EC0-C471-59BA-8D7B-5C9B9C04964D</string>
+				<string>F129947E-B2C4-5294-B77F-33E3BD8A5987</string>
 			</dict>
 		</dict>
 		<dict>
@@ -13279,7 +13155,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>GroupingIdentifier</key>
 				<string>41FBF029-904D-5C07-A5D8-4D458AFAA89B</string>
 				<key>UUID</key>
-				<string>F28FEE95-A757-5573-B87A-0A937BBD9711</string>
+				<string>2D587280-7105-5812-89F1-D9967FDCA6E2</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
@@ -13292,7 +13168,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>870F5DC1-C2DE-5C43-99BF-9A1DF8C92175</string>
+				<string>F9EF7165-E8AD-50E6-BF93-7589FD3BA006</string>
 				<key>WFTextActionText</key>
 				<dict>
 					<key>Value</key>
@@ -13313,7 +13189,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>438C1D6C-685B-5786-9138-B5874234F915</string>
+				<string>63B53B06-90C7-545C-94E8-FB8CC36EB328</string>
 				<key>WFInput</key>
 				<dict>
 					<key>Value</key>
@@ -13321,7 +13197,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>OutputName</key>
 						<string>Text</string>
 						<key>OutputUUID</key>
-						<string>870F5DC1-C2DE-5C43-99BF-9A1DF8C92175</string>
+						<string>F9EF7165-E8AD-50E6-BF93-7589FD3BA006</string>
 						<key>Type</key>
 						<string>ActionOutput</string>
 					</dict>
@@ -13340,7 +13216,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>GroupingIdentifier</key>
 				<string>41FBF029-904D-5C07-A5D8-4D458AFAA89B</string>
 				<key>UUID</key>
-				<string>1D68DEC6-4FF9-5936-B0F8-A38DB064AE24</string>
+				<string>A0592E5F-4F19-5F49-A303-F4B74B05BB28</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
@@ -13353,7 +13229,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>BC17295C-C467-5563-946C-FCE9AA6DADB6</string>
+				<string>C62BB80F-CF3A-57EF-B1B7-C5C2F5944F1A</string>
 				<key>WFTextActionText</key>
 				<dict>
 					<key>Value</key>
@@ -13374,7 +13250,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>F5B1B8E8-B557-5DCF-8DEB-B4C53CF70B25</string>
+				<string>31B65EC0-C471-59BA-8D7B-5C9B9C04964D</string>
 				<key>WFInput</key>
 				<dict>
 					<key>Value</key>
@@ -13382,7 +13258,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>OutputName</key>
 						<string>Text</string>
 						<key>OutputUUID</key>
-						<string>BC17295C-C467-5563-946C-FCE9AA6DADB6</string>
+						<string>C62BB80F-CF3A-57EF-B1B7-C5C2F5944F1A</string>
 						<key>Type</key>
 						<string>ActionOutput</string>
 					</dict>
@@ -13401,7 +13277,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>GroupingIdentifier</key>
 				<string>41FBF029-904D-5C07-A5D8-4D458AFAA89B</string>
 				<key>UUID</key>
-				<string>E4FC5995-3827-5F0A-98F3-B6EA7875AF4D</string>
+				<string>F28FEE95-A757-5573-B87A-0A937BBD9711</string>
 				<key>WFControlFlowMode</key>
 				<integer>2</integer>
 			</dict>
@@ -13414,7 +13290,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>GroupingIdentifier</key>
 				<string>D9B2AE53-135B-5E80-B826-FBF630EEC50A</string>
 				<key>UUID</key>
-				<string>9D40A5E3-9FC9-51C0-BDEA-F158D2F56391</string>
+				<string>870F5DC1-C2DE-5C43-99BF-9A1DF8C92175</string>
 				<key>WFControlFlowMode</key>
 				<integer>2</integer>
 			</dict>
@@ -13427,7 +13303,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>GroupingIdentifier</key>
 				<string>90DB9F87-2AED-59FA-B641-AB94D3A3643A</string>
 				<key>UUID</key>
-				<string>845550D2-1193-5E51-81A4-11D0729560EC</string>
+				<string>438C1D6C-685B-5786-9138-B5874234F915</string>
 				<key>WFControlFlowMode</key>
 				<integer>2</integer>
 			</dict>
@@ -13438,7 +13314,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>D27B475B-8A7C-5CFC-B94E-E9DCE7EFF394</string>
+				<string>1D68DEC6-4FF9-5936-B0F8-A38DB064AE24</string>
 				<key>WFCommentActionText</key>
 				<string>RUN: the shared text is passed as Base64 (safe from &amp; and ' in URLs). If Tapsave is not installed yet, bootstrap.py installs it instead.</string>
 			</dict>
@@ -13449,7 +13325,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>73195CC3-EB68-5B39-9E92-D69EE4814D9E</string>
+				<string>BC17295C-C467-5563-946C-FCE9AA6DADB6</string>
 				<key>WFBase64LineBreakMode</key>
 				<string>None</string>
 				<key>WFEncodeMode</key>
@@ -13474,7 +13350,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>FB0147CD-7AAE-5E5F-B778-71B86142D08B</string>
+				<string>F5B1B8E8-B557-5DCF-8DEB-B4C53CF70B25</string>
 				<key>WFInput</key>
 				<dict>
 					<key>Value</key>
@@ -13482,7 +13358,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>OutputName</key>
 						<string>Base64 Encoded</string>
 						<key>OutputUUID</key>
-						<string>73195CC3-EB68-5B39-9E92-D69EE4814D9E</string>
+						<string>BC17295C-C467-5563-946C-FCE9AA6DADB6</string>
 						<key>Type</key>
 						<string>ActionOutput</string>
 					</dict>
@@ -13499,7 +13375,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>C394EAEE-52E8-5815-816B-4347395D57D7</string>
+				<string>E4FC5995-3827-5F0A-98F3-B6EA7875AF4D</string>
 				<key>WFTextActionText</key>
 				<dict>
 					<key>Value</key>
@@ -13556,7 +13432,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>8CAF002B-ED8B-562C-BA4F-507B7A157305</string>
+				<string>9D40A5E3-9FC9-51C0-BDEA-F158D2F56391</string>
 				<key>WFInput</key>
 				<dict>
 					<key>Value</key>
@@ -13564,7 +13440,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>OutputName</key>
 						<string>Text</string>
 						<key>OutputUUID</key>
-						<string>C394EAEE-52E8-5815-816B-4347395D57D7</string>
+						<string>E4FC5995-3827-5F0A-98F3-B6EA7875AF4D</string>
 						<key>Type</key>
 						<string>ActionOutput</string>
 					</dict>
@@ -13581,7 +13457,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>13D086FA-2105-530B-8CD9-1CDC01152B38</string>
+				<string>845550D2-1193-5E51-81A4-11D0729560EC</string>
 				<key>WFAppIdentifier</key>
 				<string>AsheKube.app.a-Shell</string>
 				<key>WFSelectedApp</key>
@@ -13601,7 +13477,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			<key>WFWorkflowActionParameters</key>
 			<dict>
 				<key>UUID</key>
-				<string>9FBE83CB-93C9-5162-ADC5-8C9D4CFE5687</string>
+				<string>D27B475B-8A7C-5CFC-B94E-E9DCE7EFF394</string>
 				<key>WFDelayTime</key>
 				<integer>1</integer>
 			</dict>
@@ -13614,7 +13490,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 				<key>ShowWhenRun</key>
 				<false/>
 				<key>UUID</key>
-				<string>08A144D4-EAAD-5F1C-AF91-77DFA0D1A3F5</string>
+				<string>73195CC3-EB68-5B39-9E92-D69EE4814D9E</string>
 				<key>command</key>
 				<dict>
 					<key>Value</key>

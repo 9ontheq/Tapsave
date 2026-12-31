@@ -376,9 +376,7 @@ def item_more(b: "Builder", tapsave_rel: str) -> None:
     b.case("🖼 Save as images (gallery-dl)")
     b.settext("args", "gallery")
     b.case("🔁 Try another engine")
-    engines = [("pytubefix: video (YouTube)", "video --engine pytubefix"),
-               ("pytubefix: audio (YouTube)", "audio -a m4a --engine pytubefix"),
-               ("instaloader (Instagram)", "auto --engine instaloader"),
+    engines = [("instaloader (Instagram)", "auto --engine instaloader"),
                ("tikwm (TikTok)", "auto --engine tikwm"),
                ("tikwm: music only (TikTok)", "audio -a best --engine tikwm"),
                ("Direct link (.mp4 / .m3u8 / .mp3)", "video --engine direct"),

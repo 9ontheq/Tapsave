@@ -196,13 +196,21 @@ def engines_for(mode: str, r: Route) -> list[str]:
     return [YTDLP]
 
 
+def _importable(module: str) -> bool:
+    import importlib.util
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
+        return False
+
+
 def alternates(mode: str, r: Route, alt: dict | None) -> list[str]:
     """Alternative engines tried after the primary ones (in this order)."""
     alt = alt or {}
     if not alt.get("enabled", True) or mode == "gallery":
         return []
     out = []
-    if r.site == "youtube" and r.kind != "profile" and alt.get("pytubefix", True):
+    if r.site == "youtube" and r.kind != "profile" and alt.get("pytubefix", True) and _importable("pytubefix"):
         out.append(PYTUBE)
     if r.site == "instagram" and instagram_shortcode(r.url) and alt.get("instaloader", True):
         out.append(INSTALOADER)
