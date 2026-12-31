@@ -1,8 +1,8 @@
 {
-  "version": "2.0.1",
-  "notes": "Resolution choice for Save video, status screen in a-Shell, Test saving, dependency install fixes (pytubefix dropped, packages retried one by one), SponsorBlock without ffprobe",
+  "version": "2.0.2",
+  "notes": "Get File as a copy (iOS 27.2 fix), large files kept in Files, a-Shell screen fully cleared, immediate self-update when the shortcut is newer, argument errors return to the shortcut",
   "shortcut": {
-    "version": "2.0.1",
+    "version": "2.0.2",
     "url": "https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave.shortcut",
     "notes": ""
   }

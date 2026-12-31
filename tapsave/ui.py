@@ -28,6 +28,8 @@ import time
 from . import env
 
 BOLD, DIM, RED, GREEN, RESET = "\033[1m", "\033[2m", "\033[31m", "\033[32m", "\033[0m"
+# Cursor home, clear the screen, and clear the scrollback (so old runs do not pile up in a-Shell)
+CLEAR = "\033[H\033[2J\033[3J"
 
 
 class _State:
@@ -52,11 +54,13 @@ def setup(quiet: bool = False) -> None:
     """Choose the mode. Called once by the CLI."""
     mode = os.environ.get("TAPSAVE_UI")
     S.quiet = quiet
-    S.screen = not quiet and (mode == "screen" or (mode != "plain" and env.is_ashell() and sys.stdout.isatty()))
+    # a-Shell's output may not look like a terminal to Python, so do not require isatty() there
+    S.screen = not quiet and (mode == "screen" or (mode != "plain" and env.is_ashell()))
     if S.screen:
         if env.is_ashell():
-            env.run_command("hideKeyboard")  # a-Shell command: keep the keyboard out of the way
-        sys.stdout.write("\033[?25l")  # hide the cursor
+            env.run_command("clear")         # a-Shell's own clear also resets its scrollback
+            env.run_command("hideKeyboard")  # keep the keyboard out of the way
+        sys.stdout.write(CLEAR + "\033[?25l")  # hide the cursor
         _draw(force=True)
 
 
@@ -105,7 +109,7 @@ def _draw(force: bool = False) -> None:
         lines.append("")
         lines += [DIM + "· " + _cut(n, w - 2) + RESET for n in S.notes[-3:]]
     lines.append(rule)
-    sys.stdout.write("\033[H\033[2J" + "\n".join(lines) + "\n")
+    sys.stdout.write(CLEAR + "\n".join(lines) + "\n")
     sys.stdout.flush()
 
 

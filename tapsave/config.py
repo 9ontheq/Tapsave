@@ -57,6 +57,7 @@ DEFAULTS: dict = {
     "sponsorblock_categories": ["sponsor", "selfpromo", "interaction", "intro", "outro"],
     "cookies": "auto",            # auto | safari | none | path to cookies.txt
     "keep_copy": False,           # also keep a copy in tapsave-data/library
+    "big_file_mb": 800,           # bigger files stay in Files > a-Shell > Tapsave (iOS 27.2 Get File limit)
     "return_on_error": True,      # return to the shortcut and show the error when something fails
     "update": {
         "repo": DEFAULT_REPO,

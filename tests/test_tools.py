@@ -271,6 +271,57 @@ class UiTest(TempEnv):
         self.assertTrue(all(os.path.exists(f["path"]) for f in r["files"]))
 
 
+# ---------------------------------------------------------------- big files
+class BigFileTest(TempEnv):
+    def test_big_files_stay_in_files_app(self):
+        home = os.path.join(self.tmp.name, "docs")
+        with mock.patch.dict(os.environ, {"TAPSAVE_HOME": home}):
+            small, big = os.path.join(self.sc, "a.mp4"), os.path.join(self.sc, "b.mp4")
+            for p, n in ((small, 10), (big, 3000)):
+                with open(p, "wb") as f:
+                    f.write(b"x" * n)
+            res = shortcut.make_result("ok", "", files=[shortcut.file_entry(small, "photos"),
+                                                        shortcut.file_entry(big, "photos")])
+            cli.keep_big_files(res, {"big_file_mb": 0.001})
+        self.assertEqual([f["save"] for f in res["files"]], ["photos", "kept"])
+        self.assertTrue(res["files"][1]["path"].startswith(os.path.join(home, "Tapsave")))
+        self.assertIn("a-Shell > Tapsave", res["message"])
+
+
+# ---------------------------------------------------------------- shortcut newer than the program
+class VersionSkewTest(TempEnv):
+    def run_cli(self, argv):
+        sent = {}
+        with mock.patch.object(shortcut, "send", side_effect=lambda n, r: sent.update(name=n, res=r)):
+            rc = cli.main(argv)
+        return rc, sent
+
+    def test_peek(self):
+        self.assertEqual(cli._peek(["x", "--sc-version", "2.0.1"], "--sc-version"), "2.0.1")
+        self.assertEqual(cli._peek(["--shortcut=Tapsave"], "--shortcut"), "Tapsave")
+        self.assertIsNone(cli._peek(["--shortcut"], "--shortcut"))
+
+    def test_unknown_command_goes_back_to_the_shortcut(self):
+        with mock.patch.object(cli, "_update_and_rerun", return_value=None) as up:
+            rc, sent = self.run_cli(["newcmd", "--sc-version", "99.0.0", "--shortcut", "Tapsave"])
+        up.assert_called_once()
+        self.assertEqual((rc, sent["name"], sent["res"]["status"]), (2, "Tapsave", "error"))
+        self.assertIn("More > Update", sent["res"]["message"])
+
+    def test_newer_shortcut_triggers_update_and_rerun(self):
+        with mock.patch.object(cli, "_update_and_rerun", return_value=0) as up:
+            rc, sent = self.run_cli(["doctor", "--sc-version", "99.0.0", "--shortcut", "Tapsave"])
+        up.assert_called_once()
+        self.assertEqual((rc, sent), (0, {}))
+
+    def test_same_version_runs_normally(self):
+        from tapsave import __version__
+        with mock.patch.object(cli, "_update_and_rerun") as up:
+            rc, sent = self.run_cli(["doctor", "--sc-version", __version__, "--shortcut", "Tapsave"])
+        up.assert_not_called()
+        self.assertEqual(sent["res"]["title"], "Diagnostics")
+
+
 # ---------------------------------------------------------------- thumbnails / QR
 class ExtrasTest(unittest.TestCase):
     def test_youtube_urls(self):

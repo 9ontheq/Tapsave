@@ -32,7 +32,7 @@ RESUME_HINT = "Use \"More -> Resume last download\" to try again."
 # --------------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="tapsave", description="Downloader for iOS Shortcuts + a-Shell")
+    ap = _Parser(prog="tapsave", description="Downloader for iOS Shortcuts + a-Shell")
     ap.add_argument("command", choices=list(DOWNLOAD_CMDS) + list(LINK_CMDS) + list(TOOL_CMDS) + [
         "info", "resume", "update", "doctor", "history", "config", "cleanup", "setup", "version"])
     ap.add_argument("text", nargs="*", help="URL(s), or any text that contains URLs")
@@ -620,12 +620,92 @@ COMMANDS = {
 }
 
 
+def keep_big_files(result: dict, cfg: dict) -> None:
+    """Leave files that are too big for Shortcuts in a-Shell's folder in the Files app.
+
+    Since iOS 27.2, a-Shell's Get File only works "as a copy", which loads the whole file into memory and
+    times out on very large files (https://github.com/holzschu/a-shell/issues/1138)."""
+    limit = float(cfg.get("big_file_mb", 800)) * 1e6
+    big = [f for f in result.get("files", []) if os.path.exists(f["path"]) and os.path.getsize(f["path"]) > limit]
+    if not big:
+        return
+    import shutil
+    folder = os.path.join(env.documents(), "Tapsave")
+    os.makedirs(folder, exist_ok=True)
+    for f in big:
+        dst = media.unique_path(folder, f["name"])
+        shutil.move(f["path"], dst)
+        f.update(path=dst, name=os.path.basename(dst), save="kept")
+    names = ", ".join(f["name"] for f in big)
+    note = (f"Too big to hand over to Shortcuts, so kept in the Files app: On My iPhone > a-Shell > Tapsave "
+            f"({names}). Move it to Photos from there (Share > Save Video).")
+    result["message"] = (result.get("message", "") + "\n\n" + note).strip()
+
+
+class ArgsError(Exception):
+    pass
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):  # report to the shortcut instead of exiting inside a-Shell
+        raise ArgsError(message)
+
+
+def _peek(argv: list[str], flag: str) -> str | None:
+    """Value of --flag in argv without parsing (parsing may fail)."""
+    for i, a in enumerate(argv):
+        if a == flag and i + 1 < len(argv):
+            return argv[i + 1]
+        if a.startswith(flag + "="):
+            return a.split("=", 1)[1]
+    return None
+
+
+def _update_and_rerun(argv: list[str], cfg: dict) -> int | None:
+    """The shortcut is newer than this program: install the newest program now and run the command
+    with it, in this same process. Returns None when there is nothing newer to install."""
+    if os.environ.get("TAPSAVE_RERUN") or "--no-update" in argv:
+        return None
+    st = updater.check(cfg, force=True)
+    if not updater.code_update_available(st):
+        return None
+    try:
+        updater.apply_code_update(cfg, st["manifest"])
+    except Exception as e:
+        print(f"[tapsave] could not update: {e}", file=sys.stderr)
+        return None
+    import importlib
+    os.environ["TAPSAVE_RERUN"] = "1"
+    env.purge_modules(("tapsave",))
+    new_cli = importlib.import_module("tapsave.cli")
+    return new_cli.main(argv)
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(sys.argv[1:] if argv is None else argv)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    sc_version = _peek(argv, "--sc-version")
+    behind = bool(sc_version) and updater.is_newer(sc_version, __version__)
+    try:
+        args = build_parser().parse_args(argv)
+    except ArgsError as e:
+        if behind:
+            rerun = _update_and_rerun(argv, config.load())
+            if rerun is not None:
+                return rerun
+        hint = (f"\n\nThe shortcut ({sc_version}) is newer than Tapsave ({__version__}). "
+                "Choose More > Update, then try again.") if behind else ""
+        result = shortcut.make_result("error", f"{e}{hint}", title="Tapsave")
+        print(f"tapsave: error: {e}", file=sys.stderr)
+        shortcut.send(_peek(argv, "--shortcut"), result)
+        return 2
     if args.command == "version":
         print(__version__)
         return 0
     cfg = config.load()
+    if behind and not args.no_update and args.command not in ("update", "setup"):
+        rerun = _update_and_rerun(argv, cfg)
+        if rerun is not None:
+            return rerun
     try:  # keep the copy in $SHORTCUTS (used by the quick link tools) up to date
         env.sync_shortcuts_mirror(INSTALL_DIR, __version__)
     except Exception:
@@ -663,10 +743,11 @@ def main(argv: list[str] | None = None) -> int:
         result["message"] = (result.get("message", "") +
                              f"\n\nUpdated Tapsave to {upd['code_updated']} (takes effect next run)").strip()
 
+    keep_big_files(result, cfg)
     failed = result["status"] == "error"
     if failed and not cfg.get("return_on_error", True):
         name = None  # stay in a-Shell so the log can be read
-    where = {"photos": "Photos", "files": "Files", "share": "Share"}
+    where = {"photos": "Photos", "files": "Files", "share": "Share", "kept": "a-Shell folder"}
     lines = [f"{os.path.getsize(f['path']) / 1e6:5.1f} MB → {where.get(f['save'], f['save'])}  {f['name']}"
              for f in result.get("files", []) if os.path.exists(f["path"])]
     if failed or (result.get("message") and result["status"] != "info"):

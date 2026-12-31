@@ -223,6 +223,7 @@ the keys you set override the defaults. Single values can also be set from the c
 | `alt.cobalt_url`, `alt.cobalt_api_key` | `""` | A cobalt instance to use as the last fallback. |
 | `cookies` | `"auto"` | `auto`, `safari`, `none`, or the path to a cookies.txt file. |
 | `keep_copy` | `false` | Keep a copy of every download in `tapsave-data/library`. |
+| `big_file_mb` | `800` | Files larger than this stay in Files > On My iPhone > a-Shell > Tapsave instead of being handed to Shortcuts. |
 | `return_on_error` | `true` | Return to the shortcut on errors. Set to `false` to stay in a-Shell and read the log. |
 | `update.repo`, `update.branch` | `"9ontheq/Tapsave"`, `"master"` | Where updates come from. |
 | `update.check_hours`, `update.deps_hours` | `24`, `72` | Update intervals (0 to disable). |
@@ -350,6 +351,7 @@ then tries the fallback engines. More > Update upgrades everything manually.
 | X fails | Videos work without login. Sensitive posts, protected accounts and some image posts need a login. |
 | The file went to Files instead of Photos | The format (VP9, AV1) does not play in Photos. Keep `video.compat` on. |
 | The download stops | Keep a-Shell in the foreground. More > Resume last download continues it. |
+| Very large videos are not saved to Photos | Since iOS 27.2, a-Shell's Get File has to load files into memory ([a-Shell issue 1138](https://github.com/holzschu/a-shell/issues/1138)), which fails for very large files. Files over `big_file_mb` stay in Files > On My iPhone > a-Shell > Tapsave; save them to Photos from there. |
 | The shortcut reports a problem after a-Shell says Done | Run More > Test saving. It saves a small test video, image and text file and shows an alert after each step; the last alert shown tells which step fails. |
 | The shortcut does not come back | The shortcut must be named Tapsave, or match `shortcut_name` in the config. |
 | "No files to convert" | Start the conversion from the shortcut, or pass file paths to `tapsave convert`. |

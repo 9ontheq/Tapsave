@@ -603,8 +603,12 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     files = b.add("getvalueforkey", {"WFInput": b.att(res), "WFDictionaryKey": "files",
                                      "WFGetDictionaryValueType": "Value"}, "Dictionary Value")
     b.repeat_each(files)
+    # Files too big to pass to Shortcuts stay in a-Shell's folder in the Files app (save = "kept")
+    b.if_(as_text(key(REPEAT_ITEM, "save")), IS_NOT, "kept")
+    # "as a copy" (copyFile): without it, Get File crashes Shortcuts on iOS 27.2 with "There was a problem
+    # running the shortcut" (https://github.com/holzschu/a-shell/issues/1138)
     f = b.add(GETFILE, {"fileName": b.tok(key(REPEAT_ITEM, "path")), "errorIfNotFound": True,
-                        "ShowWhenRun": False}, "File")
+                        "copyFile": True, "ShowWhenRun": False}, "File")
     b.setvar("file", f)
     b.if_(debug, HAS_VALUE)
     b.alert("Test 2 of 3: got the file from a-Shell", ("Name: ", key(REPEAT_ITEM, "name"), "\nSaving to: ",
@@ -621,6 +625,7 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     b.end_if()
     b.if_(debug, HAS_VALUE)
     b.alert("Test 3 of 3: saved", ("Saved ", key(REPEAT_ITEM, "name"), " without errors."))
+    b.end_if()
     b.end_if()
     b.end_repeat()
     b.if_(as_text(key(res, "clipboard")), HAS_VALUE)
@@ -667,8 +672,9 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     b.setvar("b64", enc)
     boot = f"https://raw.githubusercontent.com/{repo}/{branch}/bootstrap.py"
     b.setvar("cmd", b.text(
-        f"dash -c 'if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64 ", var("b64"),
-        " --shortcut ", var("scName"), " --sc-version ", var("scVersion"),
+        # clear before, and after a successful run (on errors the screen stays, so the message can be read)
+        f"dash -c 'clear; if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64 ", var("b64"),
+        " --shortcut ", var("scName"), " --sc-version ", var("scVersion"), " && clear",
         f"; elif curl -fsSL {boot} -o $HOME/Documents/boot.py; then python3 $HOME/Documents/boot.py {repo} {branch}"
         " --shortcut ", var("scName"),
         f"; else echo; echo Could not download Tapsave from https://github.com/{repo} ."

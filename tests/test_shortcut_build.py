@@ -91,9 +91,10 @@ class BuildTest(unittest.TestCase):
     def test_command_contains_protocol_flags(self):
         texts = [a["WFWorkflowActionParameters"]["WFTextActionText"]["Value"]["string"]
                  for a in self.acts if a["WFWorkflowActionIdentifier"].endswith("gettext")]
-        run = [t for t in texts if t.startswith("dash -c 'if [ -f $HOME/Documents/tapsave/tapsave.py ]")]
+        run = [t for t in texts if t.startswith("dash -c 'clear; if [ -f $HOME/Documents/tapsave/tapsave.py ]")]
         self.assertEqual(len(run), 1)
         for flag in ("then python3 $HOME/Documents/tapsave/tapsave.py", "--b64", "--shortcut", "--sc-version",
+                     " && clear; elif",
                      "elif curl -fsSL", "/tapsave/main/bootstrap.py", "Could not download Tapsave", "fi'"):
             self.assertIn(flag, run[0])
 
@@ -172,6 +173,12 @@ class BuildTest(unittest.TestCase):
                   if a["WFWorkflowActionIdentifier"].endswith("alert")]
         for t in ("Test 1 of 3: result received", "Test 2 of 3: got the file from a-Shell", "Test 3 of 3: saved"):
             self.assertIn(t, titles)
+
+    def test_get_file_as_a_copy(self):
+        # iOS 27.2: Get File without "as a copy" crashes Shortcuts (a-shell issue 1138)
+        gets = [a["WFWorkflowActionParameters"] for a in self.acts if a["WFWorkflowActionIdentifier"] == bs.GETFILE]
+        self.assertTrue(gets)
+        self.assertTrue(all(g.get("copyFile") is True for g in gets))
 
     def test_automation_entry(self):
         conds = [a["WFWorkflowActionParameters"].get("WFConditionalActionString") for a in self.acts
