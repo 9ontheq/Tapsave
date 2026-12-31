@@ -174,18 +174,53 @@ class BuildTest(unittest.TestCase):
         for t in ("Test 1 of 3: result received", "Test 2 of 3: got the file from a-Shell", "Test 3 of 3: saved"):
             self.assertIn(t, titles)
 
-    def test_conditions_on_dictionary_values_keep_the_key(self):
-        # a condition on "save of Repeat Item" must compare that value, not the whole dictionary
-        found = 0
+    def walk_inputs(self):
+        """(action id, parameter name, value) for every action input that is a variable attachment."""
+        for a in self.acts:
+            for name, v in a["WFWorkflowActionParameters"].items():
+                if isinstance(v, dict) and v.get("WFSerializationType") == "WFTextTokenAttachment":
+                    yield a["WFWorkflowActionIdentifier"], name, v["Value"]
+                if name == "WFInput" and isinstance(v, dict) and v.get("Type") == "Variable":
+                    yield a["WFWorkflowActionIdentifier"], name, v["Variable"]["Value"]
+
+    def test_no_dictionary_keys_in_inputs_or_conditions(self):
+        # Shortcuts rejects these with "Choose a value for each parameter of this action". Working
+        # shortcuts (and the Shortcuts editor) use Get Dictionary Value first; keys are only used in text.
+        n = 0
+        for ident, name, value in self.walk_inputs():
+            n += 1
+            for agg in value.get("Aggrandizements") or []:
+                self.assertNotIn("DictionaryKey", agg, f"{ident} {name}: {value}")
+        self.assertGreater(n, 100)
+
+    def test_conditions_look_like_editor_made_ones(self):
+        # Same shape as conditions in a shortcut made with the Shortcuts editor: a variable or action
+        # output, optionally coerced to text, and a comparison string for "is" / "contains"
         for a in self.acts:
             p = a["WFWorkflowActionParameters"]
-            if a["WFWorkflowActionIdentifier"].endswith("conditional") and p.get("WFControlFlowMode") == 0:
-                ref = p["WFInput"]["Variable"]["Value"]
-                aggs = ref.get("Aggrandizements") or []
-                if ref.get("VariableName") in ("Repeat Item", "res", "lres", "scUpdate"):
-                    self.assertTrue(any(g.get("DictionaryKey") for g in aggs), ref)
-                    found += 1
-        self.assertGreater(found, 8)
+            if not a["WFWorkflowActionIdentifier"].endswith("conditional") or p["WFControlFlowMode"] != 0:
+                continue
+            value = p["WFInput"]["Variable"]["Value"]
+            self.assertIn(value["Type"], ("Variable", "ActionOutput", "ExtensionInput", "Clipboard"))
+            for agg in value.get("Aggrandizements") or []:
+                self.assertEqual(agg, {"Type": "WFCoercionVariableAggrandizement",
+                                       "CoercionItemClass": "WFStringContentItem"})
+            if p["WFCondition"] in (bs.IS, bs.IS_NOT, bs.CONTAINS):
+                self.assertIsInstance(p.get("WFConditionalActionString"), str)
+
+    def test_status_check_reads_the_status_value(self):
+        # "If status is error" must look at Get Dictionary Value "status" of the result
+        for i, a in enumerate(self.acts):
+            p = a["WFWorkflowActionParameters"]
+            if a["WFWorkflowActionIdentifier"].endswith("conditional") and p.get("WFConditionalActionString") == "error":
+                prev = self.acts[i - 1]
+                self.assertEqual(prev["WFWorkflowActionIdentifier"], "is.workflow.actions.getvalueforkey")
+                self.assertEqual(prev["WFWorkflowActionParameters"]["WFDictionaryKey"], "status")
+                self.assertEqual(p["WFInput"]["Variable"]["Value"]["OutputUUID"],
+                                 prev["WFWorkflowActionParameters"]["UUID"])
+                break
+        else:
+            self.fail("no status check")
 
     def test_file_is_renamed_after_get_file(self):
         ids = [a["WFWorkflowActionIdentifier"] for a in self.acts]

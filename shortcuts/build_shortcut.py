@@ -90,9 +90,27 @@ class Builder:
                 s += str(p)
         return {"Value": {"string": s, "attachmentsByRange": att}, "WFSerializationType": "WFTextTokenString"}
 
-    @staticmethod
-    def att(ref: dict) -> dict:
-        return {"Value": ref, "WFSerializationType": "WFTextTokenAttachment"}
+    def att(self, ref: dict) -> dict:
+        """An action input. A dictionary value is first taken out with Get Dictionary Value."""
+        return {"Value": self.value_of(ref), "WFSerializationType": "WFTextTokenAttachment"}
+
+    def value_of(self, ref: dict) -> dict:
+        """Turn `key(var, "k")` into the output of a Get Dictionary Value action.
+
+        Shortcuts rejects action inputs and If conditions that use a dictionary key directly ("Choose a
+        value for each parameter of this action"); working shortcuts always use Get Dictionary Value first.
+        Dictionary keys are only used directly inside text (tok())."""
+        aggs = ref.get("Aggrandizements") or []
+        keys = [a["DictionaryKey"] for a in aggs if a.get("DictionaryKey")]
+        if not keys:
+            return ref
+        base = {k: v for k, v in ref.items() if k != "Aggrandizements"}
+        out = base
+        for k in keys:
+            out = self.add("getvalueforkey", {"WFInput": {"Value": out, "WFSerializationType": "WFTextTokenAttachment"},
+                                              "WFDictionaryKey": k, "WFGetDictionaryValueType": "Value"},
+                           "Dictionary Value")
+        return out
 
     # -------------------------------------------------- basics
     def add(self, ident: str, params: dict | None = None, out: str | None = None) -> dict:
@@ -119,6 +137,8 @@ class Builder:
 
     # -------------------------------------------------- control flow
     def if_(self, ref: dict, cond: int, string: str | None = None):
+        if any(a.get("DictionaryKey") for a in ref.get("Aggrandizements") or []):
+            ref = as_text(self.value_of(ref))  # compare the value as text, like the Shortcuts editor does
         g = self._uuid()
         self.stack.append(("if", g))
         p = {"GroupingIdentifier": g, "WFControlFlowMode": 0, "WFCondition": cond,
