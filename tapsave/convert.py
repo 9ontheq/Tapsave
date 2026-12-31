@@ -174,7 +174,7 @@ def convert_one(op: str, src: str, out_dir: str, *, target_mb: float = 25, secti
         return dst, "audio"
     if op == "gif":
         dst = out_path(src, out_dir, "", "gif")
-        vf = (f"fps={gif_fps},scale={gif_width}:-2:flags=lanczos,split[a][b];"
+        vf = (f"fps={gif_fps},scale='min({gif_width},iw)':-2:flags=lanczos,split[a][b];"  # never enlarged
               f"[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4")
         if not ffmpeg(f'{section_args(section)} -i "{src}" -filter_complex "{vf}" -loop 0 "{dst}"'):
             raise ConvertFailed("ffmpeg could not make the GIF")

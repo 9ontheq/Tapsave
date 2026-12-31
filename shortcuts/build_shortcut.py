@@ -29,6 +29,8 @@ from tapsave.sites import LOGIN_URLS  # noqa: E402
 
 # The shortcut is built once per language. Its name is how a-Shell calls it back.
 NAMES = SHORTCUT_NAMES
+ICON_GLYPH = 59692       # circled down arrow
+ICON_COLOR = 463140863   # blue
 
 OBJ = "￼"
 ASHELL = {"BundleIdentifier": "AsheKube.app.a-Shell", "Name": "a-Shell", "TeamIdentifier": "VG8Z23C8YL"}
@@ -624,7 +626,8 @@ CONTEXT_MENUS = [
                             "🔗 Link tools", ALL]),
     ("ytlist", "YouTube channel / playlist", ["📃 Playlist", "➕ Subscribe (video)", "🎧 Subscribe (audio)",
                                               "🎬 Save only this video", "🔗 Link tools", ALL]),
-    ("social", "Social media post", ["📱 Social (TikTok, Instagram, X)", "🎵 Save audio", "🖼 Save thumbnail", "🔗 Link tools", ALL]),
+    ("social", "Social media post", ["📱 Social (TikTok, Instagram, X)", "🎞 Save as GIF", "🎵 Save audio", "🖼 Save thumbnail",
+                                          "🔗 Link tools", ALL]),
     ("web", "Web page", ["🎬 Save video", "🎵 Save audio", "🖼 Save images", "🖼 Save thumbnail", "🔗 Link tools", ALL]),
     ("files", "Shared files", ["🎞 Convert my videos", "🛡 Share photos without location", ALL]),
 ]
@@ -634,6 +637,7 @@ CONTEXT_EXTRA = {
     "🎧 Subscribe (audio)": _set("sub add --audio-only", "args"),
     "🎬 Save only this video": _set("video", "args"),
     "🖼 Save images": _set("gallery", "args"),
+    "🎞 Save as GIF": _set("video --as-gif", "args"),  # X / Twitter GIFs are MP4s; a-Shell turns them into GIFs
 }
 # Substrings of the shared text that decide the kind; later rules win
 KIND_RULES = [
@@ -889,7 +893,8 @@ def build(name: str, repo: str, branch: str, version: str, lang: str = "en") -> 
         "WFWorkflowClientVersion": "2607.0.2",
         "WFWorkflowMinimumClientVersion": 900,
         "WFWorkflowMinimumClientVersionString": "900",
-        "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4282601983, "WFWorkflowIconGlyphNumber": 61440},
+        # Icon: a circled down arrow on blue (Shortcuts glyph and color numbers)
+        "WFWorkflowIcon": {"WFWorkflowIconStartColor": ICON_COLOR, "WFWorkflowIconGlyphNumber": ICON_GLYPH},
         "WFWorkflowImportQuestions": [],
         "WFWorkflowInputContentItemClasses": ["WFURLContentItem", "WFStringContentItem",
                                               "WFSafariWebPageContentItem", "WFGenericFileContentItem",

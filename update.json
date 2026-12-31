@@ -1,9 +1,9 @@
 {
-  "version": "2.2.0",
-  "notes": "Japanese version (Tapsave-ja), ringtones, trimming with a preview",
+  "version": "2.2.1",
+  "notes": "Save X (Twitter) GIFs as animated GIFs; GIFs are never enlarged",
   "shortcut": {
-    "version": "2.2.0",
+    "version": "2.2.1",
     "url": "https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave.shortcut",
-    "notes": "Japanese version, Make a ringtone, Trim with preview"
+    "notes": "New icon. Save as GIF in the menu for social media posts."
   }
 }

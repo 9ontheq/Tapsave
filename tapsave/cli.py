@@ -51,6 +51,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--no-thumbnail", action="store_true", help="do not embed cover art")
     g.add_argument("--for-ringtone", action="store_true",
                    help="hand the audio to the shortcut to trim, then make a ringtone (convert ringtone)")
+    g.add_argument("--as-gif", action="store_true",
+                   help="turn downloaded videos into animated GIFs (X/Twitter GIFs are delivered as MP4)")
     g = ap.add_argument_group("common")
     g.add_argument("--playlist", action="store_true", help="download the whole playlist")
     g.add_argument("--items", help="range, e.g. 1-10,15 (playlists / galleries)")
@@ -186,6 +188,11 @@ def cmd_download(args, cfg: dict, req: media.Request | None = None) -> dict:
              "gallery": "Saving images", "auto": "Saving the posts"} if req.playlist else
             {"video": "Saving video", "audio": "Saving audio", "gallery": "Saving images",
              "auto": "Saving the post"})[req.mode]
+    as_gif = getattr(args, "as_gif", False)
+    if as_gif:
+        if not ffmpeg:
+            return shortcut.make_result("error", "ffmpeg is needed for this (use the full a-Shell, not a-Shell mini).")
+        task = "Saving as a GIF"
     ui.begin(i18n.tr(task) + (f" ({req.quality}p)" if req.mode == "video" and req.quality.isdigit() else ""),
              f"{len(req.urls)} links" if len(req.urls) > 1 else media.short_url(req.urls[0]))
     if not ffmpeg and req.mode in ("video", "auto"):
@@ -205,6 +212,8 @@ def cmd_download(args, cfg: dict, req: media.Request | None = None) -> dict:
     started = time.time()
     out = media.run(req, ffmpeg=ffmpeg, on_retryable=on_retryable)
     files = out["files"]
+    if as_gif and files:
+        files = _videos_to_gifs(files, cfg, out["errors"], getattr(args, "gif_width", 480) or 480)
     status = "ok" if files and not out["errors"] else ("partial" if files else "error")
     env.save_json(last_request_path(), {"request": req.__dict__, "status": status,
                                         "started": started, "finished": time.time()})
@@ -227,6 +236,27 @@ def cmd_download(args, cfg: dict, req: media.Request | None = None) -> dict:
             msg += "\n\n" + RESUME_HINT
     return shortcut.make_result(status, msg, title=out["title"],
                                 files=[shortcut.file_entry(p, s) for p, s in files])
+
+
+def _videos_to_gifs(files: list, cfg: dict, errors: list, width: int) -> list:
+    """Downloaded videos -> animated GIFs next to them (the videos are removed); other files stay."""
+    ui.stage("Making a GIF")
+    out = []
+    for p, save in files:
+        if convert.ext_of(p) not in convert.VIDEO_IN:
+            out.append((p, save))
+            continue
+        try:
+            dst, _ = convert.convert_one("gif", p, os.path.dirname(p), gif_width=width, gif_fps=15)
+        except convert.ConvertFailed as e:
+            errors.append(f"{os.path.basename(p)}: {e}")
+            continue
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+        out.append((dst, _save_for("image", cfg)))
+    return out
 
 
 def cmd_resume(args, cfg: dict) -> dict:

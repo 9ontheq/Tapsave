@@ -138,6 +138,37 @@ class ConvertCliTest(TempEnv):
         args = cli.build_parser().parse_args(["audio", "--for-ringtone"])
         self.assertEqual(cli.make_request(args, config.load(), ["https://youtu.be/x"]).save_audio, "ringtone-trim")
 
+    def test_as_gif_turns_downloaded_videos_into_gifs(self):
+        out_dir = os.path.join(self.tmp.name, "dl")
+        os.makedirs(out_dir)
+        vid, img = os.path.join(out_dir, "tweet.mp4"), os.path.join(out_dir, "photo.jpg")
+        for p in (vid, img):
+            open(p, "wb").close()
+        made = []
+
+        def fake_ffmpeg(args):
+            self.assertIn("scale='min(480,iw)'", args)
+            dst = args.rsplit('"', 2)[-2]
+            open(dst, "wb").close()
+            made.append(dst)
+            return True
+        with mock.patch.object(cli.media, "run", return_value={"files": [(vid, "photos"), (img, "photos")],
+                                                               "title": "A post", "errors": []}) as run, \
+                mock.patch.object(convert, "ffmpeg", side_effect=fake_ffmpeg), \
+                mock.patch.object(cli.env, "ffmpeg_available", return_value=True):
+            res = self.run_cli("video", "--as-gif", "--b64", "aHR0cHM6Ly94LmNvbS9hL3N0YXR1cy8x")
+        self.assertEqual(run.call_args[0][0].mode, "video")
+        self.assertEqual(res["status"], "ok", res["message"])
+        self.assertEqual([(f["name"], f["save"]) for f in res["files"]], [("tweet.gif", "photos"), ("photo.jpg", "photos")])
+        self.assertFalse(os.path.exists(vid))
+        self.assertEqual(made, [os.path.join(out_dir, "tweet.gif")])
+
+    def test_as_gif_needs_ffmpeg(self):
+        with mock.patch.object(cli.env, "ffmpeg_available", return_value=False):
+            res = self.run_cli("video", "--as-gif", "--b64", "aHR0cHM6Ly94LmNvbS9hL3N0YXR1cy8x")
+        self.assertEqual(res["status"], "error")
+        self.assertIn("ffmpeg", res["message"])
+
     def test_no_files(self):
         res = self.run_cli("convert", "gif", "--inbox")
         self.assertEqual(res["status"], "error")

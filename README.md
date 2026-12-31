@@ -148,7 +148,7 @@ was shared:
 | --- | --- |
 | YouTube video | Save video, Save audio, Save thumbnail, Video (quality & options), Link tools |
 | YouTube channel or playlist | Playlist, Subscribe (video), Subscribe (audio), Save only this video, Link tools |
-| TikTok, Instagram, X, Facebook, Reddit, Pinterest, Bluesky, Threads | Social, Save audio, Save thumbnail, Link tools |
+| TikTok, Instagram, X, Facebook, Reddit, Pinterest, Bluesky, Threads | Social, Save as GIF, Save audio, Save thumbnail, Link tools |
 | Any other link | Save video, Save audio, Save images, Save thumbnail, Link tools |
 | Videos or photos | Convert my videos, Share photos without location |
 
@@ -161,6 +161,7 @@ shared and no link in the clipboard opens the full menu directly:
 | Video (quality & options) | Choose the resolution and frame rate, clip a section, remove sponsor segments or embed subtitles. |
 | Save audio | m4a, mp3 or the original format, with cover art and tags, or a ringtone. |
 | Social (TikTok, Instagram, X) | Detects the post type and saves videos, photo slideshows or carousels. |
+| Save as GIF | Saves the post's video as an animated GIF to Photos. X (Twitter) "GIFs" are really MP4 videos; this turns them back into GIFs (up to 480 px wide, 15 fps). Needs the full a-Shell (ffmpeg). |
 | Playlist | The whole playlist or a range of it, as video or audio. |
 | Subscriptions | Follow channels and playlists and save new uploads. See [Subscriptions](#subscriptions). |
 | Save thumbnail | The largest available thumbnail of a video or page. |
@@ -305,7 +306,7 @@ action, and ffmpeg converts them.
 | Operation | Command | Result |
 | --- | --- | --- |
 | Compress | `convert compress --target-mb 25` | H.264 MP4 under the given size. The resolution is lowered when the bitrate would be too low. |
-| GIF | `convert gif --section 0:05-0:12` | 480 px wide, 12 fps, with a generated palette. |
+| GIF | `convert gif --section 0:05-0:12` | Up to 480 px wide (never enlarged), 12 fps, with a generated palette. |
 | Trim by time | `convert trim --section 0:10-1:30` | Cut without re-encoding. The start moves to the nearest keyframe. |
 | Ringtone | `convert ringtone [--section 0:10-0:40]` | m4a of up to 30 seconds with short fades. A longer input is cut to its first 30 seconds. |
 | Extract audio | `convert audio [-a mp3]` | m4a (copied without re-encoding if the track is AAC) or another format. |

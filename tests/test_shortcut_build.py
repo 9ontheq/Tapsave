@@ -164,6 +164,10 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(len(handlers), 2)  # the result handler (once) and the link tools quick path
         self.assertLess(len(self.acts), 800)
 
+    def test_icon(self):
+        self.assertEqual(self.wf["WFWorkflowIcon"], {"WFWorkflowIconStartColor": 463140863,
+                                                     "WFWorkflowIconGlyphNumber": 59692})
+
     def test_save_video_asks_resolution(self):
         menus = [a["WFWorkflowActionParameters"] for a in self.acts
                  if a["WFWorkflowActionIdentifier"].endswith("choosefrommenu")

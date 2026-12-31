@@ -236,6 +236,10 @@ class MenuTest(unittest.TestCase):
             self.assertEqual(ev[0][:2], ("menu", title), url)
             self.assertIn(" thumb --b64 " if "Social" in title or "Web" in title else " sub add --b64 ", self.command(ev))
 
+    def test_x_post_can_be_saved_as_gif(self):
+        ev = Sim(WF, input="https://x.com/a/status/1", menu=scripted({"Social media post": "🎞 Save as GIF"})).run()
+        self.assertIn("tapsave.py video --as-gif --b64 ", self.command(ev))
+
     def test_all_options_opens_the_full_menu(self):
         ev = Sim(WF, input="https://youtu.be/x", menu=scripted({"YouTube": "☰ All options", "Tapsave": "⚙️ More",
                                                                 "More": "🩺 Diagnostics"})).run()
