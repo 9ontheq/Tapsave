@@ -1,8 +1,8 @@
 {
-  "version": "2.0.2",
-  "notes": "Get File as a copy (iOS 27.2 fix), large files kept in Files, a-Shell screen fully cleared, immediate self-update when the shortcut is newer, argument errors return to the shortcut",
+  "version": "2.0.3",
+  "notes": "Fix shortcut conditions on result values (files now go to Photos, test alerts only in Test saving), restore file names after Get File",
   "shortcut": {
-    "version": "2.0.2",
+    "version": "2.0.3",
     "url": "https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave.shortcut",
     "notes": ""
   }

@@ -41,6 +41,12 @@ def utf16_len(s: str) -> int:
 
 
 def as_text(ref: dict) -> dict:
+    """Use a variable as text.
+
+    A dictionary value (from key()) is already text, and must keep its "DictionaryKey" aggrandizement:
+    replacing it would compare the whole dictionary instead of the value."""
+    if ref.get("Aggrandizements"):
+        return ref
     return dict(ref, Aggrandizements=[{"Type": "WFCoercionVariableAggrandizement",
                                        "CoercionItemClass": "WFStringContentItem"}])
 
@@ -609,6 +615,10 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     # running the shortcut" (https://github.com/holzschu/a-shell/issues/1138)
     f = b.add(GETFILE, {"fileName": b.tok(key(REPEAT_ITEM, "path")), "errorIfNotFound": True,
                         "copyFile": True, "ShowWhenRun": False}, "File")
+    # "as a copy" names the file after the whole path we asked for; give it its real name back, which also
+    # lets Shortcuts recognise it as a video / image by its extension
+    f = b.add("setitemname", {"WFInput": b.att(f), "WFName": b.tok(key(REPEAT_ITEM, "name")),
+                              "WFDontIncludeFileExtension": False}, "Renamed Item")
     b.setvar("file", f)
     b.if_(debug, HAS_VALUE)
     b.alert("Test 2 of 3: got the file from a-Shell", ("Name: ", key(REPEAT_ITEM, "name"), "\nSaving to: ",

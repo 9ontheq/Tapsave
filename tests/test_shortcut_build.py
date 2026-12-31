@@ -174,6 +174,24 @@ class BuildTest(unittest.TestCase):
         for t in ("Test 1 of 3: result received", "Test 2 of 3: got the file from a-Shell", "Test 3 of 3: saved"):
             self.assertIn(t, titles)
 
+    def test_conditions_on_dictionary_values_keep_the_key(self):
+        # a condition on "save of Repeat Item" must compare that value, not the whole dictionary
+        found = 0
+        for a in self.acts:
+            p = a["WFWorkflowActionParameters"]
+            if a["WFWorkflowActionIdentifier"].endswith("conditional") and p.get("WFControlFlowMode") == 0:
+                ref = p["WFInput"]["Variable"]["Value"]
+                aggs = ref.get("Aggrandizements") or []
+                if ref.get("VariableName") in ("Repeat Item", "res", "lres", "scUpdate"):
+                    self.assertTrue(any(g.get("DictionaryKey") for g in aggs), ref)
+                    found += 1
+        self.assertGreater(found, 8)
+
+    def test_file_is_renamed_after_get_file(self):
+        ids = [a["WFWorkflowActionIdentifier"] for a in self.acts]
+        i = ids.index(bs.GETFILE)
+        self.assertEqual(ids[i + 1], "is.workflow.actions.setitemname")
+
     def test_get_file_as_a_copy(self):
         # iOS 27.2: Get File without "as a copy" crashes Shortcuts (a-shell issue 1138)
         gets = [a["WFWorkflowActionParameters"] for a in self.acts if a["WFWorkflowActionIdentifier"] == bs.GETFILE]
