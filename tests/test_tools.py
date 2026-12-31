@@ -239,6 +239,38 @@ class SetupTest(TempEnv):
         self.assertEqual(sent["res"]["status"], "error")
 
 
+# ---------------------------------------------------------------- display
+class UiTest(TempEnv):
+    def test_screen_frames(self):
+        import io
+        from contextlib import redirect_stdout
+        from tapsave import ui
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, {"TAPSAVE_UI": "screen", "COLUMNS": "40"}), redirect_stdout(buf):
+            ui.setup()
+            ui.begin("Saving video", "youtu.be/x")
+            ui.progress(5e6, 10e6, 2e6, 3)
+            ui.note("a note")
+            ui.note("a note")  # repeated notes are shown once
+            ui.finish(True, ["1.0 MB -> Photos  a.mp4"], "Title")
+            ui.close()
+        frames = [f for f in buf.getvalue().split("\x1b[H\x1b[2J") if f.strip()]
+        self.assertTrue(any("50%" in f and "2.0 MB/s" in f for f in frames))
+        self.assertIn("Done", frames[-1])
+        self.assertIn("Title", frames[-1])
+        self.assertEqual(frames[-1].count("a note"), 1)
+        ui.S.screen = False
+
+    def test_selftest(self):
+        sent = {}
+        with mock.patch.object(shortcut, "send", side_effect=lambda n, r: sent.update(res=r)):
+            cli.main(["selftest"])
+        r = sent["res"]
+        self.assertTrue(r["debug"])
+        self.assertIn("files", [f["save"] for f in r["files"]])
+        self.assertTrue(all(os.path.exists(f["path"]) for f in r["files"]))
+
+
 # ---------------------------------------------------------------- thumbnails / QR
 class ExtrasTest(unittest.TestCase):
     def test_youtube_urls(self):

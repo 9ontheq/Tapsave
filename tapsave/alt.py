@@ -27,7 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import env
+from . import env, ui
 
 USER_AGENT = "tapsave"
 BROWSER_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
@@ -88,7 +88,7 @@ def fetch_to(url: str, path: str, headers: dict | None = None, label: str = "",
     with _open(req, timeout, opener) as r, open(tmp, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         cd = r.headers.get("Content-Disposition") or ""
-        done, last = 0, 0.0
+        done, last, started = 0, 0.0, time.time()
         while True:
             chunk = r.read(1 << 16)
             if not chunk:
@@ -96,13 +96,13 @@ def fetch_to(url: str, path: str, headers: dict | None = None, label: str = "",
             f.write(chunk)
             done += len(chunk)
             now = time.time()
-            if now - last > 0.5:
+            if now - last > 0.3:
                 last = now
-                pct = f"{done / total * 100:5.1f}%" if total else f"{done / 1e6:6.1f}MB"
-                sys.stdout.write(f"\r⬇ {pct}  {label[:28]}   ")
-                sys.stdout.flush()
+                speed = done / max(now - started, 0.01)
+                eta = (total - done) / speed if total and speed else None
+                ui.progress(done, total or None, speed, eta)
     os.replace(tmp, path)
-    sys.stdout.write("\r✔ Downloaded" + " " * 36 + "\n")
+    ui.progress_done()
     m = re.search(r"filename\*=UTF-8''([^;]+)|filename=\"?([^\";]+)\"?", cd)
     return urllib.parse.unquote(m.group(1) or m.group(2)) if m else ""
 
@@ -140,7 +140,7 @@ def convert_audio(path: str, fmt: str, has_ffmpeg: bool) -> str:
     if codec and ffmpeg(f'-i "{path}" -vn {codec} "{out}"') and os.path.exists(out):
         os.remove(path)
         return out
-    print("ℹ Audio conversion failed; keeping the original format", file=sys.stderr)
+    ui.note("Audio conversion failed; keeping the original format")
     return path
 
 
@@ -169,7 +169,7 @@ def embed_cover(path: str, image: bytes, title: str = "", artist: str = "") -> N
                 t.add(TPE1(encoding=3, text=artist))
             t.save(path)
     except Exception as e:
-        print(f"ℹ Could not embed cover art: {e}", file=sys.stderr)
+        ui.note(f"Could not embed cover art: {e}")
 
 
 def select_items(n: int, spec: str) -> list[int]:
@@ -192,7 +192,7 @@ def unsupported_notice(req) -> None:
     skipped = [name for on, name in ((req.sections, "section clipping"), (req.sponsorblock, "SponsorBlock"),
                                      (req.subs, "subtitles")) if on]
     if skipped:
-        print(f"ℹ {', '.join(skipped)} not available with this engine (saving the whole file)")
+        ui.note(f"{', '.join(skipped)} not available with this engine (saving the whole file)")
 
 
 def _ext_of(url: str, default: str) -> str:
@@ -270,13 +270,13 @@ def _pytube_video(req, url: str, workdir: str, has_ffmpeg: bool, clients: list[s
             raise
         except Exception as e:
             errors.append(f"{client}: {type(e).__name__}: {str(e)[:120]}")
-            print(f"ℹ pytubefix ({client}) failed: {type(e).__name__}", file=sys.stderr)
+            ui.note(f"pytubefix ({client}) failed: {type(e).__name__}")
     else:
         raise AltFailed("pytubefix: " + " / ".join(errors))
 
     base = safe_name(title)
     os.makedirs(workdir, exist_ok=True)
-    print(f"⬇ Downloading with pytubefix ({client}): {title[:40]}")
+    ui.stage(f"Downloading with pytubefix ({client}): {title[:40]}")
     if req.mode == "audio":
         path = audio.download(output_path=workdir, filename=f"{base}.{audio.subtype}")
         path = convert_audio(path, req.audio_format, has_ffmpeg)
@@ -293,7 +293,7 @@ def _pytube_video(req, url: str, workdir: str, has_ffmpeg: bool, clients: list[s
     vtmp = video.download(output_path=workdir, filename=f".v.{video.subtype}")
     atmp = audio.download(output_path=workdir, filename=f".a.{audio.subtype}")
     out = os.path.join(workdir, f"{base}.mp4")
-    print("⚙ Merging…")
+    ui.stage("Merging")
     mux(vtmp, atmp, out)
     return [out], {os.path.abspath(out): video.video_codec}, title
 
@@ -301,8 +301,7 @@ def _pytube_video(req, url: str, workdir: str, has_ffmpeg: bool, clients: list[s
 def _pytube_progress(stream, chunk, remaining):
     total = getattr(stream, "filesize", 0) or 0
     if total:
-        sys.stdout.write(f"\r⬇ {(total - remaining) / total * 100:5.1f}%  {stream.mime_type}   ")
-        sys.stdout.flush()
+        ui.progress(total - remaining, total, stage_text=f"Downloading {stream.type}")
 
 
 def pytube_download(req, url: str, workdir: str, has_ffmpeg: bool, clients: list[str] | None = None):
@@ -322,11 +321,11 @@ def pytube_download(req, url: str, workdir: str, has_ffmpeg: bool, clients: list
             raise AltFailed(f"pytubefix: could not read the playlist: {e}") from e
         files, codecs = [], {}
         for k, i in enumerate(select_items(len(urls), req.items)):
-            print(f"\n[{k + 1}] {urls[i]}")
+            ui.item(f"{k + 1} of {len(urls)} · {urls[i]}")
             try:
                 f, c, _ = _pytube_video(req, urls[i], workdir, has_ffmpeg, clients)
             except AltFailed as e:
-                print(f"✖ {e}", file=sys.stderr)
+                ui.warn(str(e))
                 continue
             for p in f:  # prefix the playlist position
                 new = os.path.join(os.path.dirname(p), f"{i + 1:03d} {os.path.basename(p)}")
@@ -353,7 +352,7 @@ def safari_cookies(domain: str) -> list:
         jar = extract_cookies_from_browser("safari")
         return [c for c in jar if c.domain.lstrip(".").endswith(domain)]
     except Exception as e:
-        print(f"ℹ Could not read Safari cookies: {e}", file=sys.stderr)
+        ui.note(f"Could not read Safari cookies: {e}")
         return []
 
 
@@ -381,10 +380,10 @@ def instaloader_download(req, url: str, workdir: str, has_ffmpeg: bool, cookies=
             user = L.test_login()
             if user:
                 L.context.username = user
-                print(f"ℹ instaloader: using the Safari login ({user})")
+                ui.note(f"instaloader: using the Safari login ({user})")
         except Exception:
             pass
-    print(f"⬇ Downloading with instaloader: {sc}")
+    ui.stage(f"Downloading with instaloader: {sc}")
     try:
         post = instaloader.Post.from_shortcode(L.context, sc)
         if req.mode == "audio" and not post.is_video:
@@ -457,7 +456,7 @@ def tikwm_plan(data: dict, mode: str, with_music: bool, base: str = "https://www
 def tikwm_download(req, url: str, workdir: str, has_ffmpeg: bool, api: str = "", opener=None, fetch=None):
     api = api or "https://www.tikwm.com/api/"
     base = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(api))
-    print(f"⬇ Asking tikwm ({urllib.parse.urlsplit(api).netloc})…")
+    ui.stage(f"Asking tikwm ({urllib.parse.urlsplit(api).netloc})")
     data = tikwm_info(url, api, opener)
     fetch = fetch or (lambda u, p, label: fetch_to(u, p, {"User-Agent": BROWSER_UA}, label, opener))
     os.makedirs(workdir, exist_ok=True)
@@ -485,12 +484,12 @@ def direct_download(req, url: str, workdir: str, has_ffmpeg: bool, opener=None, 
             raise AltFailed("direct: HLS (.m3u8) needs ffmpeg")
         out = os.path.join(workdir, f"{stem}.{'m4a' if req.mode == 'audio' else 'mp4'}")
         args = "-vn -c:a copy" if req.mode == "audio" else "-c copy -bsf:a aac_adtstoasc"
-        print("⬇ Downloading the HLS stream with ffmpeg…")
+        ui.stage("Downloading the HLS stream with ffmpeg")
         if not ffmpeg(f'-i "{url}" {args} "{out}"') or not os.path.exists(out):
             raise AltFailed("direct: ffmpeg could not download the stream")
         return [os.path.abspath(out)], {}, stem
     path = os.path.join(workdir, f"{stem}.{ext}")
-    print("⬇ Downloading the file directly…")
+    ui.stage("Downloading the file directly")
     try:
         (fetch or (lambda u, p, label: fetch_to(u, p, {"User-Agent": BROWSER_UA}, label, opener)))(url, path, last)
     except (urllib.error.URLError, OSError) as e:
@@ -594,7 +593,7 @@ def cobalt_download(req, url: str, workdir: str, has_ffmpeg: bool, instance: str
         raise AltFailed("cobalt: no instance configured (config alt.cobalt_url)")
     unsupported_notice(req)
     fetch = fetch or (lambda u, p, label: fetch_to(u, p, label=label, opener=opener))
-    print(f"⬇ Asking cobalt ({urllib.parse.urlsplit(instance).netloc})…")
+    ui.stage(f"Asking cobalt ({urllib.parse.urlsplit(instance).netloc})")
     res = cobalt_request(instance, api_key, req, url, opener)
     st = res.get("status")
     os.makedirs(workdir, exist_ok=True)

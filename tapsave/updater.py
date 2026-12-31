@@ -20,7 +20,7 @@ import tempfile
 import time
 import urllib.request
 
-from . import INSTALL_DIR, __version__, env
+from . import INSTALL_DIR, __version__, env, ui
 
 # Needed for Tapsave to work at all
 DEPS_REQUIRED = ["yt-dlp", "gallery-dl", "mutagen", "certifi"]
@@ -207,7 +207,7 @@ def install_deps(quiet: bool = True, installer=None) -> list[str]:
     pkgs = deps_list()
     if pip(pkgs) == 0:
         return []
-    print("[tapsave] pip failed; installing the packages one by one to find the problem", file=sys.stderr)
+    ui.stage("pip failed; installing the packages one by one")
     return [p for p in pkgs if pip([p]) != 0]
 
 
@@ -228,7 +228,7 @@ def update_deps(force: bool = False, cfg: dict | None = None) -> bool:
     hours = (cfg or {}).get("update", {}).get("deps_hours", 72)
     if not force and (not hours or time.time() - st.get("deps_at", 0) < hours * 3600):
         return False
-    print("[tapsave] upgrading yt-dlp and other dependencies...")
+    ui.stage("Updating yt-dlp and the other packages")
     failed = install_deps()
     st["deps_at"] = time.time()
     st["deps_failed"] = failed
@@ -253,10 +253,10 @@ def auto(cfg: dict, shortcut_version: str | None = None) -> dict:
                 try:
                     applied = apply_code_update(cfg, st["manifest"])
                     info["code_updated"] = applied
-                    print(f"[tapsave] updated Tapsave {__version__} -> {applied} (takes effect next run)")
+                    ui.note(f"Updated Tapsave {__version__} -> {applied} (from the next run)")
                 except Exception as e:
                     info["code_update_error"] = str(e)
-                    print(f"[tapsave] auto-update failed: {e}", file=sys.stderr)
+                    ui.note(f"Auto-update failed: {e}")
             else:
                 info["code_update_available"] = newer
         sc = shortcut_update(st, shortcut_version)

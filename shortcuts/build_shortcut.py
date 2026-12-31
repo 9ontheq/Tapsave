@@ -209,17 +209,24 @@ def decode_result(b: "Builder", ref: dict, name: str) -> None:
     b.setvar(name, b.add("detect.dictionary", {"WFInput": b.att(r)}, "Dictionary"))
 
 
+VIDEO_QUALITIES = [("1080p (recommended)", "-q 1080"), ("4K (2160p)", "-q 2160"), ("1440p", "-q 1440"),
+                   ("720p", "-q 720"), ("480p", "-q 480"), ("360p", "-q 360"),
+                   ("Best available (may not play in Photos)", "-q best --any-codec")]
+
+
 def item_save_video(b: "Builder", tapsave_rel: str) -> None:
-    b.settext("args", "video")
+    b.menu("Resolution (the closest one available is saved)", [n for n, _ in VIDEO_QUALITIES])
+    for n, q in VIDEO_QUALITIES:
+        b.case(n)
+        b.settext("args", f"video {q}")
+    b.end_menu()
 
 
 def item_video_options(b: "Builder", tapsave_rel: str) -> None:
-    qualities = [("2160p (4K)", "2160"), ("1440p", "1440"), ("1080p", "1080"), ("720p", "720"),
-                 ("480p", "480"), ("360p", "360"), ("Best (may not play in Photos)", "best --any-codec")]
-    b.menu("Quality (the closest one is chosen)", [q for q, _ in qualities])
-    for label, q in qualities:
+    b.menu("Resolution (the closest one available is saved)", [n for n, _ in VIDEO_QUALITIES])
+    for label, q in VIDEO_QUALITIES:
         b.case(label)
-        b.settext("q", f"-q {q}")
+        b.settext("q", q)
     b.end_menu()
     b.menu("Frame rate", ["No preference", "Prefer 60fps", "30fps or lower"])
     b.case("No preference")
@@ -370,7 +377,8 @@ def item_link_tools(b: "Builder", tapsave_rel: str) -> None:
 def item_more(b: "Builder", tapsave_rel: str) -> None:
     b.menu("More", ["🔍 Video info", "🖼 Save as images (gallery-dl)", "🔁 Try another engine",
                     "↻ Resume last download", "⬆️ Update", "🕘 History", "🩺 Diagnostics",
-                    "🔑 Log in (Safari cookies)", "🧽 Delete temporary files", "🛠 Run setup again"])
+                    "🔑 Log in (Safari cookies)", "🧪 Test saving (Photos and Files)", "🧽 Delete temporary files",
+                    "🛠 Run setup again"])
     b.case("🔍 Video info")
     b.settext("args", "info")
     b.case("🖼 Save as images (gallery-dl)")
@@ -414,6 +422,8 @@ def item_more(b: "Builder", tapsave_rel: str) -> None:
     b.add("delay", {"WFDelayTime": 1})
     b.ashell(b.tok("internalbrowser ", var("loginURL")), "open")
     b.exit()
+    b.case("🧪 Test saving (Photos and Files)")
+    b.settext("args", "selftest")
     b.case("🧽 Delete temporary files")
     b.settext("args", "cleanup")
     b.case("🛠 Run setup again")
@@ -582,6 +592,10 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     r = b.add("detect.dictionary", {"WFInput": b.att(r)}, "Dictionary")
     b.setvar("res", r)
     res = var("res")
+    debug = as_text(key(res, "debug"))  # set by `tapsave selftest`: show each step
+    b.if_(debug, HAS_VALUE)
+    b.alert("Test 1 of 3: result received", ("Status: ", key(res, "status"), ", files to save follow."))
+    b.end_if()
 
     b.if_(as_text(key(res, "status")), IS, "error")
     b.alert(("Error: ", key(res, "title")), (key(res, "message"),))
@@ -592,6 +606,10 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     f = b.add(GETFILE, {"fileName": b.tok(key(REPEAT_ITEM, "path")), "errorIfNotFound": True,
                         "ShowWhenRun": False}, "File")
     b.setvar("file", f)
+    b.if_(debug, HAS_VALUE)
+    b.alert("Test 2 of 3: got the file from a-Shell", ("Name: ", key(REPEAT_ITEM, "name"), "\nSaving to: ",
+                                                        key(REPEAT_ITEM, "save")))
+    b.end_if()
     b.if_(as_text(key(REPEAT_ITEM, "save")), IS, "photos")
     b.add("savetocameraroll", {"WFInput": b.att(var("file"))})
     b.else_()
@@ -600,6 +618,9 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     b.else_()
     b.add("documentpicker.save", {"WFInput": b.att(var("file")), "WFAskWhereToSave": True})
     b.end_if()
+    b.end_if()
+    b.if_(debug, HAS_VALUE)
+    b.alert("Test 3 of 3: saved", ("Saved ", key(REPEAT_ITEM, "name"), " without errors."))
     b.end_if()
     b.end_repeat()
     b.if_(as_text(key(res, "clipboard")), HAS_VALUE)

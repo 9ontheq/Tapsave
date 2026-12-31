@@ -12,7 +12,7 @@ import time
 import urllib.parse
 from dataclasses import asdict, dataclass, field
 
-from . import env, sites
+from . import env, sites, ui
 
 URL_RE = re.compile(r"https?://[A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]+", re.IGNORECASE)
 TRAILING_PUNCT = ".,;:!?)]}>\u3001\u3002\uff09"  # also CJK comma, full stop and closing paren
@@ -201,7 +201,7 @@ def build_ytdlp_opts(req: Request, workdir: str, ffmpeg: bool, site: str = "othe
     pps = opts["postprocessors"]
 
     if req.sponsorblock and ffmpeg and not ffprobe:
-        print("ℹ SponsorBlock needs ffprobe, which was not found; saving the whole video")
+        ui.note("SponsorBlock needs ffprobe, which was not found; saving the whole video")
     if req.sponsorblock and ffmpeg and ffprobe:
         cats = req.sb_categories or ["sponsor"]
         pps.append({"key": "SponsorBlock", "categories": cats, "when": "after_filter"})
@@ -269,22 +269,17 @@ class Progress:
         st = d.get("status")
         if st == "downloading":
             now = time.time()
-            if now - self.last < 0.5:
+            if now - self.last < 0.3:
                 return
             self.last = now
-            total = d.get("total_bytes") or d.get("total_bytes_estimate")
-            done = d.get("downloaded_bytes") or 0
-            pct = f"{done / total * 100:5.1f}%" if total else f"{done / 1e6:6.1f}MB"
-            spd = d.get("speed")
-            spd_s = f"{spd / 1e6:5.1f}MB/s" if spd else "   --   "
-            eta = d.get("eta")
-            eta_s = f"ETA {int(eta) // 60}:{int(eta) % 60:02d}" if eta is not None else ""
-            name = os.path.basename(d.get("filename") or "")[:28]
-            sys.stdout.write(f"\r⬇ {pct} {spd_s} {eta_s}  {name}   ")
-            sys.stdout.flush()
+            info = d.get("info_dict") or {}
+            kind = "audio" if info.get("vcodec") == "none" else "video" if info.get("acodec") == "none" else ""
+            n, count = info.get("playlist_index"), info.get("n_entries") or info.get("playlist_count")
+            label = "Downloading" + (f" {kind}" if kind else "") + (f" ({n} of {count})" if n and count else "")
+            ui.progress(d.get("downloaded_bytes") or 0, d.get("total_bytes") or d.get("total_bytes_estimate"),
+                        d.get("speed"), d.get("eta"), label)
         elif st == "finished":
-            sys.stdout.write("\r✔ Downloaded" + " " * 44 + "\n")
-            sys.stdout.flush()
+            ui.progress_done()
 
     def pp_hook(self, d: dict) -> None:
         if d.get("status") == "started":
@@ -293,7 +288,7 @@ class Progress:
                      "FFmpegMetadata": "Writing metadata", "FFmpegEmbedSubtitle": "Embedding subtitles"}
             label = names.get(d.get("postprocessor"))
             if label:
-                print(f"⚙ {label}…")
+                ui.stage(label)
 
 
 # --------------------------------------------------------------------------
@@ -326,6 +321,8 @@ def ytdlp_download(req: Request, url: str, workdir: str, ffmpeg: bool,
     opts["progress_hooks"] = [prog.hook]
     opts["postprocessor_hooks"] = [prog.pp_hook]
     opts["post_hooks"] = [lambda p: files.append(os.path.abspath(p))]
+    opts["logger"] = ui.YtdlpLogger()
+    ui.stage("Reading the page")
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=True)
@@ -355,7 +352,7 @@ class _LogCapture:
         except Exception:
             return
         self.lines.append(msg)
-        print("⚠ " + msg[:200], file=sys.stderr)
+        ui.note(msg[:160])
 
     def __enter__(self):
         self.logging.getLogger().addHandler(self.handler)
@@ -398,7 +395,7 @@ def gallery_download(req: Request, url: str, workdir: str, audio_only: bool = Fa
     for path, values in gallery_config(req, workdir, audio_only).items():
         for k, v in values.items():
             gconf.set(path, k, v)
-    print("⬇ Downloading with gallery-dl…")
+    ui.stage("Downloading with gallery-dl")
     try:
         j = job.DownloadJob(url)
     except gexc.NoExtractorError as e:
@@ -413,7 +410,7 @@ def gallery_download(req: Request, url: str, workdir: str, audio_only: bool = Fa
         detail = "\n".join(log.lines[-3:])
         raise DownloadFailed(f"no images or videos found (gallery-dl status={status})"
                              + (f"\n{detail}" if detail else ""))
-    print(f"✔ {len(files)} files")
+    ui.note(f"{len(files)} file(s)")
     title = ""
     try:
         kw = getattr(j, "kwdict", None) or {}
@@ -514,8 +511,7 @@ def download_one(req: Request, r: "sites.Route", workdir: str, ffmpeg: bool, on_
     else:
         engines = sites.plan(req.mode, r, req.alt, req.engine)
     if r.site != "other" or len(engines) > 1:
-        print(f"ℹ {r.label} ({KIND_LABELS.get(r.kind, 'unknown')})"
-              f" -> {' -> '.join(sites.ENGINE_LABELS.get(e, e) for e in engines)}")
+        ui.item(f"{r.label} · {short_url(r.url)}")
     failures: list[tuple[str, str]] = []
     skip_gallery = False
     for i, eng in enumerate(engines):
@@ -530,8 +526,8 @@ def download_one(req: Request, r: "sites.Route", workdir: str, ffmpeg: bool, on_
                 skip_gallery = True
             rest = [x for x in engines[i + 1:] if not (x == sites.GALLERY and skip_gallery)]
             if rest:
-                print(f"ℹ {sites.ENGINE_LABELS.get(eng, eng)} failed; trying "
-                      f"{sites.ENGINE_LABELS.get(rest[0], rest[0])}")
+                ui.note(f"{sites.ENGINE_LABELS.get(eng, eng)} could not save it; trying "
+                        f"{sites.ENGINE_LABELS.get(rest[0], rest[0])}")
     assert failures
     raise DownloadFailed(combine_failures(r, failures, bool(cookie_opts(req.cookies))))
 
@@ -547,6 +543,10 @@ def combine_failures(r: "sites.Route", failures: list[tuple[str, str]], logged_i
     return msg + (f"\n\n💡 {hint}" if hint else "")
 
 
+def short_url(url: str) -> str:
+    return re.sub(r"^https?://(www\.)?", "", url)
+
+
 def run(req: Request, *, ffmpeg: bool, on_retryable=None, resolver=None, keep_outbox: bool = False) -> dict:
     """Run a request and return {files: [(path, save)], title, errors}.
 
@@ -560,16 +560,14 @@ def run(req: Request, *, ffmpeg: bool, on_retryable=None, resolver=None, keep_ou
 
     for n, url in enumerate(req.urls):
         url = url if req.playlist else strip_playlist(url)
-        print(f"\n▶ {url}")
+        ui.item(short_url(url))
         r = sites.route(url, resolver=resolver or sites.resolve)
-        if r.url != url:
-            print(f"  → {r.url}")
         try:
             got, title = download_one(req, r, os.path.join(workdir, f"{n:02d}"), ffmpeg, on_retryable)
             results += got
             titles.append(title)
         except DownloadFailed as e:
-            print(f"\n✖ Failed: {e}", file=sys.stderr)
+            ui.warn(f"Failed: {_short_error(str(e))}")
             errors.append(f"{url}\n{_short_error(str(e))}")
 
     if not results:
@@ -601,7 +599,7 @@ def _ytdlp_with_retry(req, url, workdir, ffmpeg, on_retryable, site="other"):
     except DownloadFailed as e:
         msg = str(e)
         if on_retryable and not NON_RETRYABLE.search(msg) and on_retryable(msg):
-            print("↻ Retrying after the upgrade")
+            ui.stage("Retrying after the upgrade")
             return ytdlp_download(req, url, workdir, ffmpeg, site)
         raise
 

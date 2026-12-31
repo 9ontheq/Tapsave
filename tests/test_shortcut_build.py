@@ -159,6 +159,20 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(len(convert), 1)
         self.assertLess(len(self.acts), 700)
 
+    def test_save_video_asks_resolution(self):
+        menus = [a["WFWorkflowActionParameters"] for a in self.acts
+                 if a["WFWorkflowActionIdentifier"].endswith("choosefrommenu")
+                 and a["WFWorkflowActionParameters"]["WFControlFlowMode"] == 0]
+        res = [m for m in menus if str(m.get("WFMenuPrompt", "")).startswith("Resolution")]
+        self.assertEqual(len(res), 2)  # Save video, and Video (quality & options)
+        self.assertIn("4K (2160p)", res[0]["WFMenuItems"])
+
+    def test_selftest_alerts(self):
+        titles = [a["WFWorkflowActionParameters"].get("WFAlertActionTitle") for a in self.acts
+                  if a["WFWorkflowActionIdentifier"].endswith("alert")]
+        for t in ("Test 1 of 3: result received", "Test 2 of 3: got the file from a-Shell", "Test 3 of 3: saved"):
+            self.assertIn(t, titles)
+
     def test_automation_entry(self):
         conds = [a["WFWorkflowActionParameters"].get("WFConditionalActionString") for a in self.acts
                  if a["WFWorkflowActionIdentifier"].endswith("conditional")]

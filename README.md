@@ -152,7 +152,7 @@ shared and no link in the clipboard opens the full menu directly:
 
 | Menu item | What it does |
 | --- | --- |
-| Save video | Best video up to 1080p in a format the Photos app plays (H.264 or HEVC with AAC). |
+| Save video | Asks for the resolution (1080p, 4K, 1440p, 720p, 480p, 360p or best), then saves the closest one in a format the Photos app plays (H.264 or HEVC with AAC). |
 | Video (quality & options) | Choose the resolution and frame rate, clip a section, remove sponsor segments or embed subtitles. |
 | Save audio | m4a, mp3 or the original format, with cover art and tags. |
 | Social (TikTok, Instagram, X) | Detects the post type and saves videos, photo slideshows or carousels. |
@@ -162,9 +162,10 @@ shared and no link in the clipboard opens the full menu directly:
 | Convert my videos | Compress, make a GIF, trim, extract audio, re-encode or remove location. See [Converting files](#converting-files). |
 | Share photos without location | Re-saves photos as JPEG without metadata and opens the share sheet. |
 | Link tools | Shorten, clean, expand, or make a QR code. See [Link tools](#link-tools). |
-| More | Video info, gallery-dl, other engines, resume, update, history, diagnostics, log in, clean up, setup. |
+| More | Video info, gallery-dl, other engines, resume, update, history, diagnostics, log in, test saving, clean up, setup. |
 
-a-Shell opens while a download runs. Keep it in the foreground, because iOS suspends it in the background.
+a-Shell opens while a download runs and shows a status screen with the current step and a progress bar.
+Keep it in the foreground, because iOS suspends it in the background.
 When the job is done, a-Shell calls the shortcut again, which saves the files and shows a notification.
 
 Some sites need you to be logged in, Instagram in particular. Choose More > Log in, pick the site, and log
@@ -349,6 +350,7 @@ then tries the fallback engines. More > Update upgrades everything manually.
 | X fails | Videos work without login. Sensitive posts, protected accounts and some image posts need a login. |
 | The file went to Files instead of Photos | The format (VP9, AV1) does not play in Photos. Keep `video.compat` on. |
 | The download stops | Keep a-Shell in the foreground. More > Resume last download continues it. |
+| The shortcut reports a problem after a-Shell says Done | Run More > Test saving. It saves a small test video, image and text file and shows an alert after each step; the last alert shown tells which step fails. |
 | The shortcut does not come back | The shortcut must be named Tapsave, or match `shortcut_name` in the config. |
 | "No files to convert" | Start the conversion from the shortcut, or pass file paths to `tapsave convert`. |
 | Sync saves nothing | New subscriptions only save uploads made after subscribing, unless `--include-existing` was used. |

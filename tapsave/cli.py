@@ -19,11 +19,11 @@ import sys
 import time
 import traceback
 
-from . import INSTALL_DIR, __version__, alt, config, convert, env, extras, links, media, shortcut, sites, subs, updater
+from . import INSTALL_DIR, __version__, alt, config, convert, env, extras, links, media, shortcut, sites, subs, ui, updater
 
 DOWNLOAD_CMDS = ("video", "audio", "gallery", "auto")
 LINK_CMDS = ("short", "expand", "clean")
-TOOL_CMDS = ("convert", "thumb", "qr", "sub", "sync")
+TOOL_CMDS = ("convert", "thumb", "qr", "sub", "sync", "selftest")
 RESUME_HINT = "Use \"More -> Resume last download\" to try again."
 
 
@@ -177,14 +177,14 @@ def cmd_download(args, cfg: dict, req: media.Request | None = None) -> dict:
         req = make_request(args, cfg, urls)
 
     ffmpeg = env.ffmpeg_available()
-    labels = {"video": "video", "audio": "audio", "gallery": "images", "auto": "auto"}
-    print(f"━━ tapsave {__version__} | {labels[req.mode]}{' (playlist)' if req.playlist else ''} | "
-          f"{len(req.urls)} URL(s) | ffmpeg: {'yes' if ffmpeg else 'no'}"
-          + (f" | engine: {req.engine}" if req.engine else ""))
+    what = {"video": "video", "audio": "audio", "gallery": "images", "auto": "post"}[req.mode]
+    ui.begin(f"Saving {'playlist as ' if req.playlist else ''}{what}"
+             + (f" ({req.quality}p)" if req.mode == "video" and req.quality.isdigit() else ""),
+             f"{len(req.urls)} links" if len(req.urls) > 1 else media.short_url(req.urls[0]))
     if not ffmpeg and req.mode in ("video", "auto"):
-        print("ℹ No ffmpeg: only formats with video and audio combined can be downloaded")
+        ui.note("No ffmpeg: only formats with video and audio combined can be downloaded")
     if not ffmpeg and (req.sections or req.sponsorblock or req.subs):
-        print("ℹ No ffmpeg: section clipping, SponsorBlock and subtitles are disabled")
+        ui.note("No ffmpeg: section clipping, SponsorBlock and subtitles are disabled")
 
     env.save_json(last_request_path(), {"request": req.__dict__, "status": "running",
                                         "started": time.time()})
@@ -192,7 +192,7 @@ def cmd_download(args, cfg: dict, req: media.Request | None = None) -> dict:
     def on_retryable(msg: str) -> bool:
         if not cfg["update"].get("retry_after_deps_update", True) or updater.recently_updated_deps():
             return False
-        print("ℹ Download failed; upgrading yt-dlp and retrying")
+        ui.stage("Download failed; upgrading yt-dlp and retrying")
         return updater.update_deps(force=True, cfg=cfg)
 
     started = time.time()
@@ -213,10 +213,6 @@ def cmd_download(args, cfg: dict, req: media.Request | None = None) -> dict:
                     "title": out["title"], "status": status,
                     "files": [os.path.basename(p) for p, _ in files]})
 
-    if files:
-        print(f"\n✅ Done ({time.time() - started:.0f} s)")
-        for p, save in files:
-            print(f"  {os.path.basename(p)}  {os.path.getsize(p) / 1e6:.1f}MB -> {save}")
     msg = ""
     if out["errors"]:
         msg = ("Some downloads failed:\n" if files else "Download failed:\n") + "\n\n".join(out["errors"])
@@ -231,7 +227,7 @@ def cmd_resume(args, cfg: dict) -> dict:
     if not last.get("request"):
         return shortcut.make_result("error", "There is no download to resume")
     req = media.Request(**last["request"])
-    print(f"↻ Resuming the last download ({last.get('status')})")
+    ui.note(f"Resuming the last download ({last.get('status')})")
     return cmd_download(args, cfg, req=req)
 
 
@@ -243,7 +239,7 @@ def cmd_info(args, cfg: dict) -> dict:
         text = media.info(urls[0], playlist=args.playlist, cookies=args.cookies or cfg.get("cookies", "auto"))
     except Exception as e:
         return shortcut.make_result("error", f"Could not get the information:\n{str(e)[:300]}")
-    print(text)
+    ui.text(text)
     return shortcut.make_result("info", text, title="Video info")
 
 
@@ -274,7 +270,7 @@ def cmd_update(args, cfg: dict) -> dict:
     if sc:
         extra["shortcut_update"] = sc
         lines.append(f"A new shortcut version {sc['version']} is available")
-    print("\n".join(lines))
+    ui.text("\n".join(lines))
     return shortcut.make_result("info", "\n".join(lines), title="Update", extra=extra)
 
 
@@ -313,7 +309,7 @@ def cmd_link(args, cfg: dict) -> dict:
         return shortcut.make_result("error", "\n\n".join(errors), title=titles[args.command])
     text = "\n\n".join(lines) + ("\n\nFailed:\n" + "\n\n".join(errors) if errors else "")
     text += "\n\nCopied to the clipboard."
-    print(text)
+    ui.text(text)
     return shortcut.make_result("info", text, title=titles[args.command],
                                 extra={"clipboard": "\n".join(outputs)})
 
@@ -341,7 +337,8 @@ def cmd_convert(args, cfg: dict) -> dict:
     if not env.ffmpeg_available() and op != "strip":
         return shortcut.make_result("error", "ffmpeg is needed for this (use the full a-Shell, not a-Shell mini).")
     media.parse_sections(args.section or "")
-    print(f"━━ tapsave {__version__} | convert {op} | {len(paths)} file(s)")
+    ui.begin({"compress": "Compressing", "gif": "Making a GIF", "trim": "Trimming", "audio": "Extracting audio",
+              "h264": "Converting to H.264", "strip": "Removing metadata"}[op], f"{len(paths)} file(s)")
     outbox = media.reset_outbox()
     started = time.time()
     done, errors = convert.run(op, paths, outbox, target_mb=args.target_mb or 25, section=args.section or "",
@@ -358,7 +355,7 @@ def cmd_convert(args, cfg: dict) -> dict:
     if errors:
         msg += ("\n\n" if msg else "") + "Failed:\n" + "\n".join(errors)
     status = "ok" if done and not errors else ("partial" if done else "error")
-    print(f"\n{'✅' if done else '✖'} {time.time() - started:.0f} s\n{msg}")
+
     titles = {"compress": "Compressed", "gif": "GIF", "trim": "Trimmed", "audio": "Audio extracted",
               "h264": "Converted to H.264", "strip": "Metadata removed"}
     return shortcut.make_result(status, msg if status != "ok" else "", title=titles[op], files=files)
@@ -375,7 +372,7 @@ def cmd_thumb(args, cfg: dict) -> dict:
             path, title = extras.thumbnail(u, outbox, media.cookie_opts(args.cookies or cfg.get("cookies", "auto")),
                                            env.ffmpeg_available())
             files.append(shortcut.file_entry(path, args.save or cfg["image"].get("save", "photos")))
-            print(f"✔ {os.path.basename(path)}")
+            ui.note(f"Saved {os.path.basename(path)}")
         except extras.ExtraFailed as e:
             errors.append(f"{u}\n{e}")
     status = "ok" if files and not errors else ("partial" if files else "error")
@@ -404,7 +401,7 @@ def cmd_qr(args, cfg: dict) -> dict:
         path = extras.qr_png(payload, os.path.join(outbox, f"QR {stem}.png"))
     except extras.ExtraFailed as e:
         return shortcut.make_result("error", str(e), title="QR code")
-    print(f"✔ {os.path.basename(path)}\n{payload}")
+    ui.text(f"{os.path.basename(path)}\n{payload}")
     return shortcut.make_result("ok", note, title="QR code", files=[shortcut.file_entry(path, args.save or "share")],
                                 extra={"clipboard": payload} if note and urls else None)
 
@@ -415,7 +412,7 @@ def cmd_sub(args, cfg: dict) -> dict:
     try:
         if action == "list":
             text = subs.describe(subs.load())
-            print(text)
+            ui.text(text)
             return shortcut.make_result("info", text, title="Subscriptions")
         if action in ("remove", "rm", "del"):
             num = args.text[1] if len(args.text) > 1 else gather_text(args).strip()
@@ -450,7 +447,7 @@ def cmd_sync(args, cfg: dict) -> dict:
     files, errors, got = [], [], []
     started = time.time()
     for s in items:
-        print(f"\n━━ {s['name']}")
+        ui.item(s["name"])
         req = make_request(argparse.Namespace(**{**vars(args), "command": s.get("mode", "video"),
                                                  "playlist": True, "engine": "ytdlp"}), cfg, [s["url"]])
         req.items = f"1-{int(s.get('latest', 3))}"
@@ -468,7 +465,7 @@ def cmd_sync(args, cfg: dict) -> dict:
     if not files and not errors:
         return shortcut.make_result("info", "No new videos.", title="Sync")
     msg = "\n".join(got) + ("\n\nFailed:\n" + "\n\n".join(errors) if errors else "")
-    print(f"\n✅ {time.time() - started:.0f} s\n{msg}")
+
     status = "ok" if files and not errors else ("partial" if files else "error")
     return shortcut.make_result(status, msg if status != "ok" else "", title=f"Sync: {len(files)} new",
                                 files=[shortcut.file_entry(p, sv) for p, sv in files])
@@ -476,6 +473,35 @@ def cmd_sync(args, cfg: dict) -> dict:
 
 def _installed(dist: str) -> bool:
     return _version_of(dist) != "not installed"
+
+
+def cmd_selftest(args, cfg: dict) -> dict:
+    """Make small test files and send them back with "debug" set, so the shortcut shows each step.
+
+    Used to find which step fails when saving to Photos / Files."""
+    outbox = media.reset_outbox()
+    files = []
+    ui.stage("Making test files")
+    mp4 = os.path.join(outbox, "Tapsave test video.mp4")
+    if env.ffmpeg_available() and env.run_command(
+            "ffmpeg -nostdin -y -loglevel error -f lavfi -i testsrc=duration=2:size=320x240:rate=15 "
+            "-f lavfi -i sine=frequency=440:duration=2 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "
+            f'"{mp4}"') == 0 and os.path.exists(mp4):
+        files.append(shortcut.file_entry(mp4, "photos"))
+    else:
+        ui.note("Could not make the test video (ffmpeg)")
+    try:
+        files.append(shortcut.file_entry(extras.qr_png("Tapsave test", os.path.join(outbox, "Tapsave test image.png")),
+                                         "photos"))
+    except extras.ExtraFailed as e:
+        ui.note(str(e))
+    txt = os.path.join(outbox, "Tapsave test.txt")
+    with open(txt, "w", encoding="utf-8") as f:
+        f.write(f"Tapsave {__version__} test file. You can delete it.\n")
+    files.append(shortcut.file_entry(txt, "files"))
+    paths = "\n".join(f["path"] for f in files)
+    return shortcut.make_result("ok", f"Test files were made in:\n{paths}", title="Test",
+                                files=files, extra={"debug": True})
 
 
 def _version_of(mod: str) -> str:
@@ -519,7 +545,7 @@ def cmd_doctor(args, cfg: dict) -> dict:
     if st.get("deps_failed"):
         rows.append(("Not installed", ", ".join(st["deps_failed"])))
     text = "\n".join(f"{k}: {v}" for k, v in rows)
-    print(text)
+    ui.text(text)
     return shortcut.make_result("info", text, title="Diagnostics")
 
 
@@ -531,7 +557,7 @@ def cmd_history(args, cfg: dict) -> dict:
     lines = [f"{mark.get(h.get('status'), '-')} {h.get('time')} [{h.get('mode')}] "
              f"{h.get('title') or (h.get('urls') or [''])[0]}" for h in reversed(items)]
     text = "\n".join(lines)
-    print(text)
+    ui.text(text)
     return shortcut.make_result("info", text, title="History")
 
 
@@ -545,7 +571,7 @@ def cmd_config(args, cfg: dict) -> dict:
     else:
         msg = f"Config file: {config.config_path()}"
     text = msg + "\n" + json.dumps(cfg, ensure_ascii=False, indent=1)
-    print(text)
+    ui.text(text)
     return shortcut.make_result("info", text, title="Settings")
 
 
@@ -557,7 +583,7 @@ def cmd_clean(args, cfg: dict) -> dict:
 
 
 def cmd_setup(args, cfg: dict) -> dict:
-    print("━━ Tapsave setup")
+    ui.stage("Installing yt-dlp and the other packages")
     for d in (env.data_dir(), env.outbox_dir(), env.data_path("state")):
         os.makedirs(d, exist_ok=True)
     if not os.path.exists(config.config_path()):
@@ -580,11 +606,17 @@ def cmd_setup(args, cfg: dict) -> dict:
     return result
 
 
+TASK_TITLES = {"resume": "Resuming the last download", "info": "Reading the video info",
+               "update": "Checking for updates", "thumb": "Saving the thumbnail", "qr": "Making a QR code",
+               "sync": "Checking subscriptions", "setup": "Setting up Tapsave", "sub": "Subscriptions",
+               "selftest": "Testing saving"}
+
 COMMANDS = {
     "info": cmd_info, "resume": cmd_resume, "update": cmd_update, "doctor": cmd_doctor,
     "history": cmd_history, "config": cmd_config, "cleanup": cmd_clean, "setup": cmd_setup,
     "short": cmd_link, "expand": cmd_link, "clean": cmd_link,
     "convert": cmd_convert, "thumb": cmd_thumb, "qr": cmd_qr, "sub": cmd_sub, "sync": cmd_sync,
+    "selftest": cmd_selftest,
 }
 
 
@@ -600,6 +632,9 @@ def main(argv: list[str] | None = None) -> int:
         pass
     name = args.shortcut  # where to send the result (none = only print in a-Shell)
     upd: dict = {}
+    ui.setup(quiet=args.emit)
+    if args.command in TASK_TITLES:
+        ui.begin(TASK_TITLES[args.command])
 
     try:
         if not args.no_update and args.command in DOWNLOAD_CMDS + ("resume", "info", "sync", "thumb"):
@@ -611,8 +646,16 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as e:  # bad argument formats etc.
         result = shortcut.make_result("error", str(e))
     except Exception as e:
-        traceback.print_exc()
-        result = shortcut.make_result("error", f"Unexpected error: {e}")
+        log = env.data_path("state", "last-error.txt")
+        try:
+            os.makedirs(os.path.dirname(log), exist_ok=True)
+            with open(log, "w", encoding="utf-8") as f:
+                traceback.print_exc(file=f)
+        except OSError:
+            pass
+        if not ui.S.screen:
+            traceback.print_exc()
+        result = shortcut.make_result("error", f"Unexpected error: {e}\n(details: tapsave-data/state/last-error.txt)")
 
     if upd.get("shortcut_update") and "shortcut_update" not in result:
         result["shortcut_update"] = upd["shortcut_update"]
@@ -623,8 +666,13 @@ def main(argv: list[str] | None = None) -> int:
     failed = result["status"] == "error"
     if failed and not cfg.get("return_on_error", True):
         name = None  # stay in a-Shell so the log can be read
-    if failed:
-        print(f"\n✖ {result.get('message')}", file=sys.stderr)
+    where = {"photos": "Photos", "files": "Files", "share": "Share"}
+    lines = [f"{os.path.getsize(f['path']) / 1e6:5.1f} MB → {where.get(f['save'], f['save'])}  {f['name']}"
+             for f in result.get("files", []) if os.path.exists(f["path"])]
+    if failed or (result.get("message") and result["status"] != "info"):
+        lines += result.get("message", "").split("\n")[:6]
+    ui.finish(not failed, lines, result.get("title", ""))
+    ui.close()
     if args.emit:
         print(shortcut.encode_payload(result))
         name = None  # the shortcut reads the payload from the command output

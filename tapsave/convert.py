@@ -19,7 +19,7 @@ import re
 import shutil
 import sys
 
-from . import env
+from . import env, ui
 
 OPS = ("compress", "gif", "trim", "audio", "h264", "strip")
 VIDEO_IN = {"mp4", "mov", "m4v", "mkv", "webm", "avi", "3gp"}
@@ -190,12 +190,12 @@ def convert_one(op: str, src: str, out_dir: str, *, target_mb: float = 25, secti
         if os.path.getsize(src) <= target_mb * 1024 * 1024 and not section:
             dst = out_path(src, out_dir, "", ext)
             shutil.copy2(src, dst)
-            print(f"ℹ {os.path.basename(src)} is already under {target_mb:g} MB")
+            ui.note(f"{os.path.basename(src)} is already under {target_mb:g} MB")
             return dst, "video"
         vkbps, height = compress_plan(seconds, target_mb, 96)
         dst = out_path(src, out_dir, f"_{target_mb:g}MB", "mp4")
         vf = f"scale=-2:'min({height},ih)'"
-        print(f"⚙ Compressing to ~{target_mb:g} MB ({vkbps} kbps, up to {height}p)…")
+        ui.stage(f"Compressing to ~{target_mb:g} MB ({vkbps} kbps, up to {height}p)")
         _h264(src, dst, section_args(section), vf, vkbps, "96k")
         size = os.path.getsize(dst) / 1024 / 1024
         if size > target_mb * 1.05:  # encoder overshoot: one more pass with a lower bitrate
@@ -209,11 +209,11 @@ def run(op: str, files: list[str], out_dir: str, **kw) -> tuple[list[tuple[str, 
     """Convert several files. Returns ([(path, kind)], [error messages])."""
     done, errors = [], []
     for i, f in enumerate(files, 1):
-        print(f"\n▶ [{i}/{len(files)}] {os.path.basename(f)}")
+        ui.item(f"{os.path.basename(f)}" + (f" ({i} of {len(files)})" if len(files) > 1 else ""))
         try:
             done.append(convert_one(op, f, out_dir, **kw))
-            print(f"✔ {os.path.basename(done[-1][0])}")
+            ui.note(f"Made {os.path.basename(done[-1][0])}")
         except ConvertFailed as e:
-            print(f"✖ {e}", file=sys.stderr)
+            ui.warn(str(e))
             errors.append(f"{os.path.basename(f)}: {e}")
     return done, errors
