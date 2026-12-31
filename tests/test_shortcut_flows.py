@@ -120,6 +120,24 @@ class ResultTest(unittest.TestCase):
         self.assertIn(("documentpicker.save", "Tapsave test.txt"), saved)
         self.assertIn(("savetocameraroll", "Tapsave test image.png"), saved)
 
+    def test_downloaded_ringtone_is_trimmed_then_made(self):
+        ev = run_result(shortcut.make_result("ok", "", title="Song", files=[self.entry("Song.m4a", "ringtone-trim")]))
+        self.assertEqual(dialogs(ev), [("alert", "Make a ringtone", bs.RINGTONE_HINT)])
+        self.assertIn(("trim", "Song.m4a"), ev)
+        self.assertIn(("putfile", ["Song.m4a"]), ev)  # named back after Trim Media
+        cmd = [e for e in ev if e[0] == "ashell"][-1]
+        self.assertEqual(cmd[1], "open")
+        self.assertIn("python3 $HOME/Documents/tapsave/tapsave.py convert ringtone --inbox --shortcut Tapsave "
+                      "--sc-version 9.9.9 && clear'", cmd[2])
+        self.assertEqual(ev[-1], ("stop",))
+
+    def test_finished_ringtone_explains_then_shares(self):
+        ev = run_result(shortcut.make_result("ok", "", title="Ringtone",
+                                             files=[self.entry("Song (ringtone).m4a", "ringtone")]))
+        self.assertEqual(dialogs(ev), [("alert", "Set as ringtone", bs.RINGTONE_HOWTO),
+                                       ("notification", "Tapsave", "Saved: Ringtone")])
+        self.assertIn(("share", "Song (ringtone).m4a"), ev)
+
     def test_shortcut_update_offer(self):
         res = shortcut.make_result("ok", "", title="t", extra={
             "shortcut_update": {"version": "3.0.0", "url": "https://example.com/Tapsave.shortcut"}})
@@ -269,10 +287,43 @@ class MenuTest(unittest.TestCase):
         self.assertIn(" convert compress --target-mb 10 --inbox --b64 ", self.command(ev))
 
     def test_convert_from_menu_picks_photos(self):
-        ev = Sim(WF, input=None, menu=scripted({"Tapsave": "🎞 Convert my videos", "Convert": "✂️ Trim (no quality loss)"}),
+        ev = Sim(WF, input=None, menu=scripted({"Tapsave": "🎞 Convert my videos", "Convert": "✂️ Trim by time (no quality loss)"}),
                  ask=lambda p, d: "0:01-0:05").run()
         self.assertIn(("selectphoto",), ev)
         self.assertIn(" convert trim --section 0:01-0:05 --inbox ", self.command(ev))
+
+    def test_trim_with_preview_stays_in_shortcuts(self):
+        from shortcut_sim import File
+        ev = Sim(WF, input=[File("/p/IMG_1.MOV", "IMG_1.MOV")],
+                 menu=scripted({"Shared files": "🎞 Convert my videos", "Convert": "✂️ Trim (with preview)",
+                                "Save the trimmed": "Save to Photos"})).run()
+        self.assertIn(("trim", "IMG_1.MOV"), ev)
+        self.assertIn(("savetocameraroll", "Trimmed.MOV"), ev)
+        self.assertNotIn("ashell", [e[0] for e in ev])
+        self.assertEqual(ev[-1], ("stop",))
+
+    def test_ringtone_from_a_file(self):
+        ev = Sim(WF, input=None, menu=scripted({"Tapsave": "🎞 Convert my videos", "Convert": "🔔 Make a ringtone",
+                                                "Make a ringtone from": "An audio file in Files"})).run()
+        self.assertIn(("pickfile",), ev)
+        self.assertNotIn(("selectphoto",), ev)
+        self.assertEqual([d[1] for d in dialogs(ev) if d[0] == "alert"], ["Make a ringtone"])
+        self.assertIn(("trim", "song.m4a"), ev)
+        self.assertIn(("putfile", ["Trimmed.m4a"]), ev)
+        self.assertIn(" convert ringtone --inbox --b64 ", self.command(ev))
+
+    def test_ringtone_from_a_shared_video(self):
+        from shortcut_sim import File
+        ev = Sim(WF, input=[File("/p/IMG_1.MOV", "IMG_1.MOV")],
+                 menu=scripted({"Shared files": "🎞 Convert my videos", "Convert": "🔔 Make a ringtone"})).run()
+        self.assertNotIn("Make a ringtone from", [e[1] for e in ev if e[0] == "menu"])
+        self.assertIn(("trim", "IMG_1.MOV"), ev)
+        self.assertIn(" convert ringtone --inbox ", self.command(ev))
+
+    def test_ringtone_from_a_link(self):
+        ev = Sim(WF, input="https://youtu.be/x", menu=scripted({"YouTube": "🎵 Save audio",
+                                                               "Audio": "🔔 Make a ringtone"})).run()
+        self.assertIn(" audio -a m4a --for-ringtone --b64 ", self.command(ev))
 
     def test_photos_without_location(self):
         from shortcut_sim import File

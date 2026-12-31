@@ -40,24 +40,30 @@ jobs:
       - run: python -m unittest discover -s tests
       - run: python shortcuts/build_shortcut.py --check
 
-      - name: Sign the shortcut
-        run: python dev/sign_shortcut.py src/Tapsave.plist -o dist/Tapsave.shortcut
+      - name: Sign the shortcuts (English and Japanese)
+        run: |
+          python dev/sign_shortcut.py src/Tapsave.plist -o dist/Tapsave.shortcut
+          python dev/sign_shortcut.py src/Tapsave-ja.plist -o dist/Tapsave-ja.shortcut
 
       - name: Publish
         env:
           REPO: ${{ github.repository }}
         run: |
-          # Install links: the permanent "latest" download URL, a short link to it and a QR code
+          # Install links: the permanent "latest" download URL, a short link to it and a QR code, per language
           python - > dist/notes.md <<'EOF'
           import json, os
           from tapsave import extras, links
           repo, tag = os.environ["REPO"], os.environ["TAG"]
-          latest = f"https://github.com/{repo}/releases/latest/download/Tapsave.shortcut"
-          try:
-              short, _ = links.shorten(latest)
-          except links.LinkError:
-              short = ""
-          extras.qr_png(short or latest, "dist/Tapsave-install-QR.png")
+          def install_link(name):
+              latest = f"https://github.com/{repo}/releases/latest/download/{name}.shortcut"
+              try:
+                  short, _ = links.shorten(latest)
+              except links.LinkError:
+                  short = ""
+              extras.qr_png(short or latest, f"dist/{name}-install-QR.png")
+              return latest, short
+          latest, short = install_link("Tapsave")
+          latest_ja, short_ja = install_link("Tapsave-ja")
           m = json.load(open("update.json", encoding="utf-8"))
           print(m.get("notes", ""))
           print()
@@ -70,13 +76,21 @@ jobs:
               print(f"- {short} (short link)")
           print()
           print("Or scan Tapsave-install-QR.png with the camera. The links always point to the newest release.")
-          print("Tapsave.plist is the unsigned source (see Build the shortcut in the README).")
+          print()
+          print("日本語版（Japanese）: Tapsave-ja.shortcut")
+          print()
+          print(f"- {latest_ja}")
+          if short_ja:
+              print(f"- {short_ja} (short link)")
+          print()
+          print("Tapsave.plist and Tapsave-ja.plist are the unsigned sources (see Build the shortcut in the README).")
           print()
           print(f"Shortcut version {m['shortcut']['version']}, program version {m['version']}.")
           EOF
           cat dist/notes.md
-          cp src/Tapsave.plist dist/Tapsave.plist
-          files="dist/Tapsave.shortcut dist/Tapsave.plist dist/Tapsave-install-QR.png"
+          cp src/Tapsave.plist src/Tapsave-ja.plist dist/
+          files="dist/Tapsave.shortcut dist/Tapsave.plist dist/Tapsave-install-QR.png
+                 dist/Tapsave-ja.shortcut dist/Tapsave-ja.plist dist/Tapsave-ja-install-QR.png"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" $files --clobber
           else

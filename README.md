@@ -83,12 +83,17 @@ Both links always point to the newest [release](https://github.com/9ontheq/Tapsa
 which also has a QR code of the link. To build the shortcut yourself instead, see
 [Build the shortcut](#build-the-shortcut).
 
-Keep the name Tapsave, because a-Shell returns results to the shortcut by name. In the shortcut's
-details, make sure Show in Share Sheet is on.
+For the Japanese version (日本語版), open
+<https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave-ja.shortcut> instead. Its menus and
+messages are in Japanese, and it is called Tapsave-ja.
+
+Keep the name (Tapsave, or Tapsave-ja), because a-Shell returns results to the shortcut by name. In the
+shortcut's details, make sure Show in Share Sheet is on.
 
 ### Build the shortcut
 
-The shortcut's source is [src/Tapsave.plist](src/Tapsave.plist).
+The shortcut's source is [src/Tapsave.plist](src/Tapsave.plist), and
+[src/Tapsave-ja.plist](src/Tapsave-ja.plist) for the Japanese version. The steps are the same for both.
 
 1. Download `src/Tapsave.plist`.
 2. Change the extension from `.plist` to `.shortcut`.
@@ -154,12 +159,12 @@ shared and no link in the clipboard opens the full menu directly:
 | --- | --- |
 | Save video | Asks for the resolution (1080p, 4K, 1440p, 720p, 480p, 360p or best), then saves the closest one in a format the Photos app plays (H.264 or HEVC with AAC). |
 | Video (quality & options) | Choose the resolution and frame rate, clip a section, remove sponsor segments or embed subtitles. |
-| Save audio | m4a, mp3 or the original format, with cover art and tags. |
+| Save audio | m4a, mp3 or the original format, with cover art and tags, or a ringtone. |
 | Social (TikTok, Instagram, X) | Detects the post type and saves videos, photo slideshows or carousels. |
 | Playlist | The whole playlist or a range of it, as video or audio. |
 | Subscriptions | Follow channels and playlists and save new uploads. See [Subscriptions](#subscriptions). |
 | Save thumbnail | The largest available thumbnail of a video or page. |
-| Convert my videos | Compress, make a GIF, trim, extract audio, re-encode or remove location. See [Converting files](#converting-files). |
+| Convert my videos | Compress, make a GIF, trim (with a preview), make a ringtone, extract audio, re-encode or remove location. See [Converting files](#converting-files). |
 | Share photos without location | Re-saves photos as JPEG without metadata and opens the share sheet. |
 | Link tools | Shorten, clean, expand, or make a QR code. See [Link tools](#link-tools). |
 | More | Video info, gallery-dl, other engines, resume, update, history, diagnostics, log in, test saving, clean up, setup. |
@@ -225,6 +230,7 @@ the keys you set override the defaults. Single values can also be set from the c
 | `alt.enabled` | `true` | Use fallback engines when yt-dlp fails. |
 | `alt.instaloader`, `alt.tikwm`, `alt.direct`, `alt.pytubefix` | `true` | Enable individual fallback engines. |
 | `alt.cobalt_url`, `alt.cobalt_api_key` | `""` | A cobalt instance to use as the last fallback. |
+| `lang` | `""` | Language of messages: `en` or `ja`. Empty means the shortcut's language, or `LANG` in a terminal. |
 | `cookies` | `"auto"` | `auto`, `safari`, `none`, or the path to a cookies.txt file. |
 | `keep_copy` | `false` | Keep a copy of every download in `tapsave-data/library`. |
 | `big_file_mb` | `800` | Files larger than this stay in Files > On My iPhone > a-Shell > Tapsave instead of being handed to Shortcuts. |
@@ -300,12 +306,30 @@ action, and ffmpeg converts them.
 | --- | --- | --- |
 | Compress | `convert compress --target-mb 25` | H.264 MP4 under the given size. The resolution is lowered when the bitrate would be too low. |
 | GIF | `convert gif --section 0:05-0:12` | 480 px wide, 12 fps, with a generated palette. |
-| Trim | `convert trim --section 0:10-1:30` | Cut without re-encoding. The start moves to the nearest keyframe. |
+| Trim by time | `convert trim --section 0:10-1:30` | Cut without re-encoding. The start moves to the nearest keyframe. |
+| Ringtone | `convert ringtone [--section 0:10-0:40]` | m4a of up to 30 seconds with short fades. A longer input is cut to its first 30 seconds. |
 | Extract audio | `convert audio [-a mp3]` | m4a (copied without re-encoding if the track is AAC) or another format. |
 | H.264 | `convert h264` | H.264 and AAC MP4, for devices and sites that do not take HEVC. |
 | Remove metadata | `convert strip` | Removes location and other metadata from videos (no re-encoding) and JPEG photos (lossless). |
 
 Encoding uses the hardware encoder (VideoToolbox) when ffmpeg offers it, and libx264 otherwise.
+
+Trim (with preview) does not use a-Shell. It opens the Trim Media action, where you can play the video or
+audio while you drag the ends, then saves the result to Photos or shares it.
+
+### Ringtones
+
+Make a ringtone is in Save audio (for a link) and in Convert my videos (for a video from Photos or an audio
+file from Files). The shortcut opens Trim Media so you can choose the part while listening, then a-Shell
+makes the ringtone and the shortcut opens the share sheet.
+
+To use the file:
+
+- iOS 26 or later: in the share sheet, choose Use as Ringtone.
+- Older iOS: save it to Files, open it in GarageBand, and choose Share > Ringtone.
+
+The Music app cannot be filled from the phone itself. Files added there have to come from a computer
+(Finder, Apple Devices or iTunes) or from iCloud Music Library.
 
 Share photos without location does not use a-Shell. It converts the photos to JPEG with the Convert Image
 action, with Preserve Metadata turned off, and shares the copies or saves them to Photos.

@@ -4,7 +4,7 @@
 In a-Shell:
     curl -sL https://raw.githubusercontent.com/9ontheq/Tapsave/master/bootstrap.py -o boot.py && python3 boot.py
 
-Arguments:  python3 boot.py [owner/repo] [branch] [--shortcut NAME]
+Arguments:  python3 boot.py [owner/repo] [branch] [--shortcut NAME] [--lang en|ja]
 Downloads the latest tarball from GitHub, extracts it to ~/Documents/tapsave and installs the
 dependencies. An existing install is replaced (the old one is moved to tapsave.bak).
 """
@@ -25,11 +25,13 @@ BRANCH = "master"
 
 
 def main(argv):
-    shortcut = None
-    if "--shortcut" in argv:
-        i = argv.index("--shortcut")
-        shortcut = argv[i + 1]
-        argv = argv[:i] + argv[i + 2:]
+    opts = {}
+    for name in ("--shortcut", "--lang"):
+        if name in argv and argv.index(name) + 1 < len(argv):
+            i = argv.index(name)
+            opts[name] = argv[i + 1]
+            argv = argv[:i] + argv[i + 2:]
+    shortcut = opts.get("--shortcut")
     repo = argv[0] if len(argv) > 0 else REPO
     branch = argv[1] if len(argv) > 1 else BRANCH
 
@@ -70,6 +72,8 @@ def main(argv):
     cmd = f"python3 {dest}/tapsave.py setup"
     if shortcut:
         cmd += f" --shortcut {shortcut}"
+    if opts.get("--lang") in ("en", "ja"):
+        cmd += f" --lang {opts['--lang']}"
     on_ios = platform.machine().startswith(("iPhone", "iPad"))
     rc = subprocess.run(cmd, shell=not on_ios).returncode
     try:

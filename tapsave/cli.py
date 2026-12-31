@@ -19,7 +19,7 @@ import sys
 import time
 import traceback
 
-from . import INSTALL_DIR, __version__, alt, config, convert, env, extras, links, media, shortcut, sites, subs, ui, updater
+from . import INSTALL_DIR, __version__, alt, config, convert, env, extras, i18n, links, media, shortcut, sites, subs, ui, updater
 
 DOWNLOAD_CMDS = ("video", "audio", "gallery", "auto")
 LINK_CMDS = ("short", "expand", "clean")
@@ -49,6 +49,8 @@ def build_parser() -> argparse.ArgumentParser:
     g = ap.add_argument_group("audio")
     g.add_argument("-a", "--audio-format", choices=["m4a", "mp3", "opus", "flac", "wav", "best"])
     g.add_argument("--no-thumbnail", action="store_true", help="do not embed cover art")
+    g.add_argument("--for-ringtone", action="store_true",
+                   help="hand the audio to the shortcut to trim, then make a ringtone (convert ringtone)")
     g = ap.add_argument_group("common")
     g.add_argument("--playlist", action="store_true", help="download the whole playlist")
     g.add_argument("--items", help="range, e.g. 1-10,15 (playlists / galleries)")
@@ -73,6 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     g = ap.add_argument_group("shortcut integration")
     g.add_argument("--shortcut", help="name of the shortcut that receives the result")
     g.add_argument("--sc-version", help="version of the calling shortcut (for update notices)")
+    g.add_argument("--lang", choices=list(i18n.LANGS), help="language of messages (default: lang setting or LANG)")
     g.add_argument("--emit", action="store_true",
                    help="print the result payload to stdout (when run inside the a-Shell extension)")
     g.add_argument("--progress", action="store_true",
@@ -117,7 +120,7 @@ def make_request(args, cfg: dict, urls: list[str]) -> media.Request:
         items=args.items or "",
         cookies=args.cookies or cfg.get("cookies", "auto"),
         save_video=args.save or v.get("save", "photos"),
-        save_audio=args.save or a.get("save", "files"),
+        save_audio="ringtone-trim" if getattr(args, "for_ringtone", False) else args.save or a.get("save", "files"),
         save_image=args.save or cfg["image"].get("save", "photos"),
         zip_over=int(cfg["playlist"].get("zip_over") or 0),
         image_zip_over=int(cfg["image"].get("zip_over") or 0),
@@ -179,9 +182,11 @@ def cmd_download(args, cfg: dict, req: media.Request | None = None) -> dict:
         req = make_request(args, cfg, urls)
 
     ffmpeg = env.ffmpeg_available()
-    what = {"video": "video", "audio": "audio", "gallery": "images", "auto": "post"}[req.mode]
-    ui.begin(f"Saving {'playlist as ' if req.playlist else ''}{what}"
-             + (f" ({req.quality}p)" if req.mode == "video" and req.quality.isdigit() else ""),
+    task = ({"video": "Saving a playlist as video", "audio": "Saving a playlist as audio",
+             "gallery": "Saving images", "auto": "Saving the posts"} if req.playlist else
+            {"video": "Saving video", "audio": "Saving audio", "gallery": "Saving images",
+             "auto": "Saving the post"})[req.mode]
+    ui.begin(i18n.tr(task) + (f" ({req.quality}p)" if req.mode == "video" and req.quality.isdigit() else ""),
              f"{len(req.urls)} links" if len(req.urls) > 1 else media.short_url(req.urls[0]))
     if not ffmpeg and req.mode in ("video", "auto"):
         ui.note("No ffmpeg: only formats with video and audio combined can be downloaded")
@@ -322,7 +327,7 @@ def cmd_link(args, cfg: dict) -> dict:
 
 def _save_for(kind: str, cfg: dict) -> str:
     return {"video": cfg["video"].get("save", "photos"), "image": cfg["image"].get("save", "photos"),
-            "audio": cfg["audio"].get("save", "files")}.get(kind, "files")
+            "audio": cfg["audio"].get("save", "files"), "ringtone": "ringtone"}.get(kind, "files")
 
 
 def cmd_convert(args, cfg: dict) -> dict:
@@ -340,9 +345,11 @@ def cmd_convert(args, cfg: dict) -> dict:
         return shortcut.make_result("error", "ffmpeg is needed for this (use the full a-Shell, not a-Shell mini).")
     media.parse_sections(args.section or "")
     ui.begin({"compress": "Compressing", "gif": "Making a GIF", "trim": "Trimming", "audio": "Extracting audio",
-              "h264": "Converting to H.264", "strip": "Removing metadata"}[op], f"{len(paths)} file(s)")
+              "h264": "Converting to H.264", "strip": "Removing metadata", "ringtone": "Making a ringtone"}[op], f"{len(paths)} file(s)")
     outbox = media.reset_outbox()
     started = time.time()
+    too_long = op == "ringtone" and not args.section and any(
+        convert.duration(p) > convert.RINGTONE_MAX + 0.5 for p in paths)
     done, errors = convert.run(op, paths, outbox, target_mb=args.target_mb or 25, section=args.section or "",
                                audio_format=args.audio_format or cfg["audio"]["format"], gif_width=args.gif_width)
     if from_inbox:  # the inputs are copies made by "Put File"
@@ -355,12 +362,17 @@ def cmd_convert(args, cfg: dict) -> dict:
     lines = [f"{os.path.basename(p)}  {os.path.getsize(p) / 1e6:.1f}MB" for p, _ in done]
     msg = "\n".join(lines)
     if errors:
-        msg += ("\n\n" if msg else "") + "Failed:\n" + "\n".join(errors)
+        msg += ("\n\nFailed:\n" if msg else "Failed:\n") + "\n".join(errors)
     status = "ok" if done and not errors else ("partial" if done else "error")
 
     titles = {"compress": "Compressed", "gif": "GIF", "trim": "Trimmed", "audio": "Audio extracted",
-              "h264": "Converted to H.264", "strip": "Metadata removed"}
-    return shortcut.make_result(status, msg if status != "ok" else "", title=titles[op], files=files)
+              "h264": "Converted to H.264", "strip": "Metadata removed", "ringtone": "Ringtone"}
+    note = msg if status != "ok" else ""
+    if too_long and done:
+        cut = (f"The part was longer than {convert.RINGTONE_MAX} seconds, so the first "
+               f"{convert.RINGTONE_MAX} seconds were kept.")
+        note = cut + "\n\n" + note if note else cut
+    return shortcut.make_result(status, note, title=titles[op], files=files)
 
 
 def cmd_thumb(args, cfg: dict) -> dict:
@@ -692,6 +704,7 @@ def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     sc_version = _peek(argv, "--sc-version")
     behind = bool(sc_version) and updater.is_newer(sc_version, __version__)
+    i18n.set_lang(_peek(argv, "--lang") or i18n.detect(None))
     try:
         args = build_parser().parse_args(argv)
     except ArgsError as e:
@@ -701,7 +714,7 @@ def main(argv: list[str] | None = None) -> int:
                 return rerun
         hint = (f"\n\nThe shortcut ({sc_version}) is newer than Tapsave ({__version__}). "
                 "Choose More > Update, then try again.") if behind else ""
-        result = shortcut.make_result("error", f"{e}{hint}", title="Tapsave")
+        result = shortcut.make_result("error", i18n.tr(f"{e}{hint}"), title="Tapsave")
         print(f"tapsave: error: {e}", file=sys.stderr)
         shortcut.send(_peek(argv, "--shortcut"), result)
         return 2
@@ -709,6 +722,7 @@ def main(argv: list[str] | None = None) -> int:
         print(__version__)
         return 0
     cfg = config.load()
+    i18n.set_lang(args.lang or i18n.detect(cfg.get("lang")))
     if behind and not args.no_update and args.command not in ("update", "setup"):
         rerun = _update_and_rerun(argv, cfg)
         if rerun is not None:
@@ -757,10 +771,14 @@ def main(argv: list[str] | None = None) -> int:
     failed = result["status"] == "error"
     if failed and not result.get("title"):  # the shortcut shows "Error: <title>"
         result["title"] = ERROR_TITLES.get(args.command, "Tapsave")
+    # Translate what the user sees (results are made in English; see i18n.py)
+    for k in ("title", "message"):
+        if result.get(k):
+            result[k] = i18n.tr(result[k])
     if failed and not cfg.get("return_on_error", True):
         name = None  # stay in a-Shell so the log can be read
     where = {"photos": "Photos", "files": "Files", "share": "Share", "kept": "a-Shell folder"}
-    lines = [f"{os.path.getsize(f['path']) / 1e6:5.1f} MB → {where.get(f['save'], f['save'])}  {f['name']}"
+    lines = [f"{os.path.getsize(f['path']) / 1e6:5.1f} MB → {i18n.tr(where.get(f['save'], f['save']))}  {f['name']}"
              for f in result.get("files", []) if os.path.exists(f["path"])]
     if failed or (result.get("message") and result["status"] != "info"):
         lines += result.get("message", "").split("\n")[:6]

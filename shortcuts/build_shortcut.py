@@ -24,7 +24,11 @@ import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from tapsave import DEFAULT_BRANCH, DEFAULT_REPO, __version__  # noqa: E402
+from tapsave.i18n import LANGS, SHORTCUT_NAMES, tr_line  # noqa: E402
 from tapsave.sites import LOGIN_URLS  # noqa: E402
+
+# The shortcut is built once per language. Its name is how a-Shell calls it back.
+NAMES = SHORTCUT_NAMES
 
 OBJ = "￼"
 ASHELL = {"BundleIdentifier": "AsheKube.app.a-Shell", "Name": "a-Shell", "TeamIdentifier": "VG8Z23C8YL"}
@@ -77,7 +81,9 @@ REPEAT_ITEM = var("Repeat Item")
 
 
 class Builder:
-    def __init__(self):
+    def __init__(self, lang: str = "en"):
+        self.lang = lang
+        self.missing: list[str] = []  # texts without a translation (tests require none)
         self.actions: list[dict] = []
         self._n = 0
         self.stack: list[tuple[str, str]] = []
@@ -87,6 +93,25 @@ class Builder:
         """Deterministic UUIDs, so building twice gives the same file (src/Tapsave.plist stays diffable)."""
         self._n += 1
         return str(uuid.uuid5(uuid.NAMESPACE_URL, f"tapsave-shortcut/{self._n}")).upper()
+
+    @property
+    def lang_arg(self) -> str:
+        """Added to every Tapsave command so messages come back in the shortcut's language."""
+        return "" if self.lang == "en" else f" --lang {self.lang}"
+
+    # -------------------------------------------------- translation
+    def t(self, text):
+        """Translate a text the user sees (menu items, prompts, alerts). Tuples are translated part by part."""
+        if isinstance(text, (tuple, list)) and not isinstance(text, str):
+            return type(text)(self.t(p) if isinstance(p, str) else p for p in text)
+        if self.lang == "en" or not isinstance(text, str) or not any(c.isalpha() for c in text) \
+                or text in NAMES.values():
+            return text
+        out = tr_line(text, self.lang)
+        if out is None:
+            self.missing.append(text)
+            return text
+        return out
 
     # -------------------------------------------------- values
     @staticmethod
@@ -171,14 +196,16 @@ class Builder:
     def menu(self, prompt, items: list[str]):
         g = self._uuid()
         self.stack.append(("menu", g))
+        prompt = self.t(prompt)
         pr = self.tok(*prompt) if isinstance(prompt, (list, tuple)) else prompt
         self.add("choosefrommenu", {"GroupingIdentifier": g, "WFControlFlowMode": 0,
-                                    "WFMenuItems": items, "WFMenuPrompt": pr})
+                                    "WFMenuItems": [self.t(i) for i in items], "WFMenuPrompt": pr})
 
     def case(self, title: str):
         kind, g = self.stack[-1]
         assert kind == "menu"
-        self.add("choosefrommenu", {"GroupingIdentifier": g, "WFControlFlowMode": 1, "WFMenuItemTitle": title})
+        self.add("choosefrommenu", {"GroupingIdentifier": g, "WFControlFlowMode": 1,
+                                    "WFMenuItemTitle": self.t(title)})
 
     def end_menu(self):
         kind, g = self.stack.pop()
@@ -202,12 +229,13 @@ class Builder:
                                "ShowWhenRun": False}, "output")
 
     def alert(self, title, message):
+        title, message = self.t(title), self.t(message)
         self.add("alert", {"WFAlertActionTitle": self.tok(*title) if isinstance(title, tuple) else title,
                            "WFAlertActionMessage": self.tok(*message) if isinstance(message, tuple) else self.tok(message),
                            "WFAlertActionCancelButtonShown": False})
 
     def ask(self, prompt: str, default: str = "") -> dict:
-        return self.add("ask", {"WFAskActionPrompt": prompt, "WFAskActionDefaultAnswer": default,
+        return self.add("ask", {"WFAskActionPrompt": self.t(prompt), "WFAskActionDefaultAnswer": default,
                                 "WFInputType": "Text"}, "Provided Input")
 
     def exit(self):
@@ -221,6 +249,44 @@ def pick_media(b: "Builder", what: str) -> None:
     """Variable "media": the shared files, or let the user pick from Photos (when a URL or nothing was shared)."""
     def select():
         b.setvar("media", b.add("selectphoto", {"WFSelectMultiplePhotos": True}, "Photos"))
+    b.if_(as_text(INPUT), NO_VALUE)
+    select()
+    b.else_()
+    b.if_(var("inputText"), CONTAINS, "http")
+    select()
+    b.else_()
+    b.setvar("media", INPUT)
+    b.end_if()
+    b.end_if()
+    b.comment(f"media = the {what} to process")
+
+
+RINGTONE_HINT = ("Choose the part to use, up to 30 seconds (a longer part is cut to its first 30 seconds). "
+                 "Play it to check, then tap Done.")
+RINGTONE_HOWTO = ("In the next screen tap Share, then \"Use as Ringtone\" (iOS 26 or later).\n\n"
+                  "Older iOS: Save to Files, open the file in GarageBand, then Share > Ringtone.")
+
+
+def trim_each(b: "Builder", src: dict, out: str) -> None:
+    """Variable `out`: each item of `src` trimmed in Shortcuts' own trimmer (Trim Media), which can be played
+    while choosing the part."""
+    b.repeat_each(src)
+    t = b.add("trimvideo", {"WFInputMedia": b.att(REPEAT_ITEM)}, "Trimmed Media")
+    b.add("appendvariable", {"WFVariableName": out, "WFInput": b.att(t)})
+    b.defined.add(out)
+    b.end_repeat()
+
+
+def pick_media_or_file(b: "Builder", what: str) -> None:
+    """Like pick_media, but also offers an audio file from the Files app."""
+    def select():
+        b.menu("Make a ringtone from", ["A video in Photos", "An audio file in Files"])
+        b.case("A video in Photos")
+        b.setvar("media", b.add("selectphoto", {"WFSelectMultiplePhotos": False}, "Photos"))
+        b.case("An audio file in Files")
+        b.setvar("media", b.add("documentpicker.open", {"WFShowFilePicker": True, "SelectMultiple": False},
+                                "File"))
+        b.end_menu()
     b.if_(as_text(INPUT), NO_VALUE)
     select()
     b.else_()
@@ -288,7 +354,8 @@ def item_video_options(b: "Builder", tapsave_rel: str) -> None:
 
 
 def item_save_audio(b: "Builder", tapsave_rel: str) -> None:
-    b.menu("Audio format", ["m4a (recommended)", "mp3", "Original format", "Clip a section (m4a)"])
+    b.menu("Audio format", ["m4a (recommended)", "mp3", "Original format", "Clip a section (m4a)",
+                            "🔔 Make a ringtone"])
     b.case("m4a (recommended)")
     b.settext("args", "audio -a m4a")
     b.case("mp3")
@@ -298,6 +365,8 @@ def item_save_audio(b: "Builder", tapsave_rel: str) -> None:
     b.case("Clip a section (m4a)")
     sec = b.ask("Section to keep (e.g. 1:00-2:30)", "0:00-1:00")
     b.settext("args", "audio -a m4a --section ", sec)
+    b.case("🔔 Make a ringtone")
+    b.settext("args", "audio -a m4a --for-ringtone")
     b.end_menu()
 
 
@@ -345,24 +414,53 @@ def item_convert(b: "Builder", tapsave_rel: str) -> None:
     ops = [("📉 Compress to 25 MB (LINE, Discord, mail)", "compress --target-mb 25"),
            ("📉 Compress to 10 MB", "compress --target-mb 10"),
            ("🎞 Make a GIF", None),
-           ("✂️ Trim (no quality loss)", None),
+           ("✂️ Trim (with preview)", None),
+           ("✂️ Trim by time (no quality loss)", None),
+           ("🔔 Make a ringtone", "ringtone"),
            ("🎵 Extract audio (m4a)", "audio -a m4a"),
            ("🎵 Extract audio (mp3)", "audio -a mp3"),
            ("🔄 Convert to H.264 (plays everywhere)", "h264"),
            ("🛡 Remove location from videos", "strip")]
-    b.menu("Convert videos from Photos / Files", [n for n, _ in ops])
+    b.settext("how", "")
+    b.menu("Convert videos and audio from Photos / Files", [n for n, _ in ops])
     for n, op in ops:
         b.case(n)
         if n.startswith("🎞"):
             sec = b.ask("Part to turn into a GIF (short is better, e.g. 0:05-0:12)", "0:00-0:08")
             b.settext("op", "gif --section ", sec)
+        elif n == "✂️ Trim (with preview)":
+            b.settext("how", "preview")
         elif n.startswith("✂️"):
             sec = b.ask("Part to keep (e.g. 0:10-1:30)", "0:00-0:30")
             b.settext("op", "trim --section ", sec)
+        elif op == "ringtone":
+            b.settext("how", "ringtone")
+            b.settext("op", op)
         else:
             b.settext("op", op)
     b.end_menu()
+
+    b.comment("TRIM WITH PREVIEW: done by Shortcuts itself (Trim Media), no a-Shell needed")
+    b.if_(var("how"), IS, "preview")
     pick_media(b, "videos")
+    trim_each(b, var("media"), "trimmed")
+    b.menu("Save the trimmed media", ["Save to Photos", "Share / Save to Files"])
+    b.case("Save to Photos")
+    b.add("savetocameraroll", {"WFInput": b.att(var("trimmed"))})
+    b.case("Share / Save to Files")
+    b.add("share", {"WFInput": b.att(var("trimmed"))})
+    b.end_menu()
+    b.exit()
+    b.end_if()
+
+    b.if_(var("how"), IS, "ringtone")
+    pick_media_or_file(b, "video or audio")
+    b.alert("Make a ringtone", RINGTONE_HINT)
+    trim_each(b, var("media"), "trimmedRing")
+    b.setvar("media", var("trimmedRing"))
+    b.else_()
+    pick_media(b, "videos")
+    b.end_if()
     b.comment("Put File copies the files into a-Shell's shared folder ($SHORTCUTS), where tapsave picks them up")
     b.add(PUTFILE, {"file": b.att(var("media")), "overwrite": True, "ShowWhenRun": False})
     b.settext("args", "convert ", var("op"), " --inbox")
@@ -398,7 +496,8 @@ def item_link_tools(b: "Builder", tapsave_rel: str) -> None:
     # Quick path: run inside the a-Shell extension (no app switch) and read the result from its output
     b.setvar("b64", b.add("base64encode", {"WFEncodeMode": "Encode", "WFBase64LineBreakMode": "None",
                                            "WFInput": b.att(var("inputText"))}, "Base64 Encoded"))
-    out = b.ashell(b.tok(tapsave_rel, " ", var("args"), " --emit --no-update --b64 ", var("b64")), "close")
+    out = b.ashell(b.tok(tapsave_rel, " ", var("args"), b.lang_arg + " --emit --no-update --b64 ", var("b64")),
+                   "close")
     b.if_(as_text(out), CONTAINS, "tapsave-result:")
     decode_result(b, out, "lres")
     b.if_(as_text(key(var("lres"), "clipboard")), HAS_VALUE)
@@ -639,13 +738,34 @@ def handle_result(b: "Builder", src: dict, name: str) -> None:
     b.alert("Test 2 of 3: got the file from a-Shell", ("Name: ", key(REPEAT_ITEM, "name"), "\nSaving to: ",
                                                         key(REPEAT_ITEM, "save")))
     b.end_if()
+    b.if_(as_text(key(REPEAT_ITEM, "save")), IS, "ringtone-trim")
+    # Downloaded for a ringtone: choose the part here, then a-Shell makes the ringtone (convert ringtone),
+    # which comes back to this shortcut as a new result
+    b.alert("Make a ringtone", RINGTONE_HINT)
+    t = b.add("trimvideo", {"WFInputMedia": b.att(var("file"))}, "Trimmed Media")
+    t = b.add("setitemname", {"WFInput": b.att(t), "WFName": b.tok(key(REPEAT_ITEM, "name")),
+                              "WFDontIncludeFileExtension": False}, "Renamed Item")
+    b.add(PUTFILE, {"file": b.att(t), "overwrite": True, "ShowWhenRun": False})
+    b.add("openapp", {"WFAppIdentifier": ASHELL["BundleIdentifier"], "WFSelectedApp": ASHELL})
+    b.add("delay", {"WFDelayTime": 1})
+    b.ashell(b.tok(f"dash -c 'clear; python3 {INSTALLED} convert ringtone --inbox{b.lang_arg} --shortcut ",
+                   var("scName"),
+                   " --sc-version ", var("scVersion"), " && clear'"), "open")
+    b.exit()
+    b.else_()
     b.if_(as_text(key(REPEAT_ITEM, "save")), IS, "photos")
     b.add("savetocameraroll", {"WFInput": b.att(var("file"))})
     b.else_()
     b.if_(as_text(key(REPEAT_ITEM, "save")), IS, "share")
     b.add("previewdocument", {"WFInput": b.att(var("file"))})
     b.else_()
+    b.if_(as_text(key(REPEAT_ITEM, "save")), IS, "ringtone")
+    b.alert("Set as ringtone", RINGTONE_HOWTO)
+    b.add("share", {"WFInput": b.att(var("file"))})
+    b.else_()
     b.add("documentpicker.save", {"WFInput": b.att(var("file")), "WFAskWhereToSave": True})
+    b.end_if()
+    b.end_if()
     b.end_if()
     b.end_if()
     b.if_(debug, HAS_VALUE)
@@ -660,7 +780,7 @@ def handle_result(b: "Builder", src: dict, name: str) -> None:
     b.alert((key(res, "title"),), (key(res, "message"),))
     b.else_()
     b.add("notification", {"WFNotificationActionTitle": name,
-                           "WFNotificationActionBody": b.tok("Saved: ", key(res, "title")),
+                           "WFNotificationActionBody": b.tok(b.t("Saved: "), key(res, "title")),
                            "WFNotificationActionSound": False})
     b.if_(as_text(key(res, "message")), HAS_VALUE)
     b.alert("Note", (key(res, "message"),))
@@ -681,8 +801,8 @@ def handle_result(b: "Builder", src: dict, name: str) -> None:
     b.exit()
 
 
-def build(name: str, repo: str, branch: str, version: str) -> dict:
-    b = Builder()
+def build(name: str, repo: str, branch: str, version: str, lang: str = "en") -> dict:
+    b = Builder(lang)
     # the copy in $SHORTCUTS, which the a-Shell extension can see (used for quick link tools)
     tapsave_rel = "python3 tapsave/tapsave.py"
 
@@ -699,10 +819,12 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     b.end_if()
 
     # ---------------- result from a-Shell
-    b.comment("RESULT HANDLER: a-Shell calls back with tapsave-result:<base64url JSON>")
+    # ---------------- result from a-Shell: handled at the end (one copy of the handler for both paths)
+    b.comment("RESULT: a-Shell calls back with tapsave-result:<base64url JSON>; it is handled at the end")
+    b.settext("resultText", "")
     b.if_(var("inputText"), CONTAINS, "tapsave-result:")
-    handle_result(b, var("inputText"), name)
-    b.end_if()
+    b.setvar("resultText", var("inputText"))
+    b.else_()
 
     # ---------------- automation: running the shortcut with the text "tapsave-sync" syncs subscriptions
     b.comment("AUTOMATION: Shortcuts automation -> Run Shortcut \"%s\" with input text tapsave-sync" % name)
@@ -722,11 +844,11 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     b.setvar("cmd", b.text(
         # clear before, and after a successful run (on errors the screen stays, so the message can be read)
         f"dash -c 'clear; if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64 ", var("b64"),
-        " --shortcut ", var("scName"), " --sc-version ", var("scVersion"), " && clear",
+        " --shortcut ", var("scName"), " --sc-version ", var("scVersion"), b.lang_arg + " && clear",
         f"; elif curl -fsSL {boot} -o $HOME/Documents/boot.py; then python3 $HOME/Documents/boot.py {repo} {branch}"
-        " --shortcut ", var("scName"),
-        f"; else echo; echo Could not download Tapsave from https://github.com/{repo} ."
-        " Check the connection, and that the repository exists and is public.; fi'"))
+        + b.lang_arg + " --shortcut ", var("scName"),
+        "; else echo; echo " + b.t("Could not download Tapsave from {}.").replace("{}", f"https://github.com/{repo}")
+        + " " + b.t("Check the connection, and that the repository exists and is public.") + "; fi'"))
     # Background path (iOS 27+): Execute Long Command shows the progress in Shortcuts, a-Shell stays closed,
     # and the result comes back as the action's output. Falls back to opening a-Shell when unavailable.
     b.comment("BACKGROUND: use Execute Long Command when iOS and a-Shell support it")
@@ -737,19 +859,29 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     chk = b.ashell(b.tok(a, ios, mid), "close")
     b.if_(as_text(chk), CONTAINS, "TAPSAVE_LONG")
     long_cmd = b.text(f"dash -c 'if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64 ", var("b64"),
-                      " --sc-version ", var("scVersion"), " --progress; else echo TAPSAVE_NOT_INSTALLED; fi'")
+                      " --sc-version ", var("scVersion"), b.lang_arg + " --progress; else echo TAPSAVE_NOT_INSTALLED; fi'")
     out = b.add(LONG, {"AppIntentDescriptor": dict(LONG_DESCRIPTOR), "command": b.tok(long_cmd),
                        "keepGoing": True}, "Output")
     b.setvar("longOut", out)
     b.if_(as_text(var("longOut")), CONTAINS, "tapsave-result:")
-    handle_result(b, var("longOut"), name)
+    b.setvar("resultText", var("longOut"))
     b.end_if()
     b.end_if()
 
     # App path: open a-Shell and run there; Tapsave calls this shortcut back with the result
+    b.if_(var("resultText"), CONTAINS, "tapsave-result:")
+    b.else_()
     b.add("openapp", {"WFAppIdentifier": ASHELL["BundleIdentifier"], "WFSelectedApp": ASHELL})
     b.add("delay", {"WFDelayTime": 1})
     b.ashell(b.tok(var("cmd")), "open")
+    b.exit()
+    b.end_if()
+    b.end_if()  # not a result
+
+    b.comment("RESULT HANDLER: save the files and show the outcome")
+    b.if_(var("resultText"), CONTAINS, "tapsave-result:")
+    handle_result(b, var("resultText"), name)
+    b.end_if()
 
     assert not b.stack, b.stack
     return {
@@ -788,30 +920,40 @@ def render(wf: dict) -> bytes:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Generate src/<name>.plist, the shortcut's source")
-    ap.add_argument("--name", default="Tapsave")
+    ap = argparse.ArgumentParser(description="Generate src/<name>.plist, the shortcut's source, for each language")
+    ap.add_argument("--lang", choices=list(LANGS), action="append",
+                    help="only this language (repeatable; default: all: " + ", ".join(LANGS) + ")")
+    ap.add_argument("--name", help="shortcut name (only with one --lang; default: " +
+                    ", ".join(f"{k}: {v}" for k, v in NAMES.items()) + ")")
     ap.add_argument("--repo", default=DEFAULT_REPO)
     ap.add_argument("--branch", default=DEFAULT_BRANCH)
     ap.add_argument("--version", default=None, help="shortcut version (default: shortcut.version in update.json)")
     ap.add_argument("--out", default=SRC, help="output folder (default: src/)")
-    ap.add_argument("--check", action="store_true", help="only check that the file is up to date")
+    ap.add_argument("--check", action="store_true", help="only check that the files are up to date")
     a = ap.parse_args(argv)
-    wf = build(a.name, a.repo, a.branch, a.version or shortcut_version())
-    data = render(wf)
-    path = os.path.abspath(os.path.join(a.out, f"{a.name}.plist"))
-    if a.check:
-        try:
-            with open(path, "rb") as f:
-                same = f.read() == data
-        except OSError:
-            same = False
-        print(f"{path}: {'up to date' if same else 'OUT OF DATE, run shortcuts/build_shortcut.py'}")
-        return 0 if same else 1
-    os.makedirs(a.out, exist_ok=True)
-    with open(path, "wb") as f:
-        f.write(data)
-    print(f"Wrote {path} ({len(wf['WFWorkflowActions'])} actions)")
-    return 0
+    langs = a.lang or list(LANGS)
+    if a.name and len(langs) != 1:
+        ap.error("--name needs exactly one --lang")
+    rc = 0
+    for lang in langs:
+        name = a.name or NAMES[lang]
+        wf = build(name, a.repo, a.branch, a.version or shortcut_version(), lang)
+        data = render(wf)
+        path = os.path.abspath(os.path.join(a.out, f"{name}.plist"))
+        if a.check:
+            try:
+                with open(path, "rb") as f:
+                    same = f.read() == data
+            except OSError:
+                same = False
+            print(f"{path}: {'up to date' if same else 'OUT OF DATE, run shortcuts/build_shortcut.py'}")
+            rc = rc or (0 if same else 1)
+            continue
+        os.makedirs(a.out, exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data)
+        print(f"Wrote {path} ({len(wf['WFWorkflowActions'])} actions)")
+    return rc
 
 
 if __name__ == "__main__":

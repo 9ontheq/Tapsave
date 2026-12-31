@@ -26,6 +26,7 @@ import sys
 import time
 
 from . import env
+from .i18n import tr
 
 BOLD, DIM, RED, GREEN, CYAN, RESET = "\033[1m", "\033[2m", "\033[31m", "\033[32m", "\033[36m", "\033[0m"
 # Cursor home, clear the screen, and clear the scrollback (so old runs do not pile up in a-Shell)
@@ -137,7 +138,7 @@ def _draw(force: bool = False) -> None:
     lines.append(DIM + "├" + "─" * (w - 2) + "┤" + RESET)
     if S.result_ok is None:
         spin = SPIN[S.frame % len(SPIN)]
-        lines.append(row(f"{spin} {S.stage or 'Working'}"))
+        lines.append(row(f"{spin} {S.stage or tr('Working')}"))
         if S.pct is not None:
             bar_w = inner - 6
             fill = int(bar_w * min(max(S.pct, 0), 100) / 100)
@@ -147,7 +148,7 @@ def _draw(force: bool = False) -> None:
         if S.detail:
             lines.append(row(S.detail, DIM))
     else:
-        lines.append(row("✓ Done" if S.result_ok else "✕ Failed", (GREEN if S.result_ok else RED) + BOLD))
+        lines.append(row(tr("✓ Done") if S.result_ok else tr("✕ Failed"), (GREEN if S.result_ok else RED) + BOLD))
         for x in S.result:
             lines.append(row(x))
     lines.append(DIM + "╰" + "─" * (w - 2) + "╯" + RESET)
@@ -182,7 +183,7 @@ def _plain(text: str, err: bool = False) -> None:
 # API used by the rest of Tapsave
 # --------------------------------------------------------------------------
 
-ICONS = (("video", "🎬"), ("audio", "🎵"), ("images", "📷"), ("post", "📱"), ("playlist", "📃"),
+ICONS = (("ringtone", "🔔"), ("video", "🎬"), ("audio", "🎵"), ("images", "📷"), ("post", "📱"), ("playlist", "📃"),
          ("thumbnail", "📷"), ("qr", "🔳"), ("subscriptions", "📺"), ("updat", "🔄"), ("setting up", "📦"),
          ("test", "🧪"), ("compress", "🎥"), ("gif", "🎥"), ("trim", "🎥"), ("convert", "🎥"),
          ("extract", "🎵"), ("metadata", "🎥"), ("resum", "🔄"))
@@ -190,8 +191,9 @@ ICONS = (("video", "🎬"), ("audio", "🎵"), ("images", "📷"), ("post", "�
 
 def begin(task: str, subtitle: str = "") -> None:
     low = task.lower()
+    task, subtitle = tr(task), tr(subtitle)
     S.icon = next((icon for word, icon in ICONS if word in low), "⚡")
-    S.task, S.subtitle, S.stage, S.pct, S.detail = task, subtitle, "Starting", None, ""
+    S.task, S.subtitle, S.stage, S.pct, S.detail = task, subtitle, tr("Starting"), None, ""
     S.notes, S.result, S.result_ok = [], [], None
     _progress_cmd("--title " + _q(task), force=True)
     _progress_cmd("--indeterminate " + _q(subtitle or "Starting"), force=True)
@@ -212,6 +214,7 @@ def item(subtitle: str) -> None:
 
 
 def stage(text: str) -> None:
+    text = tr(text)
     S.stage, S.pct, S.detail = text, None, ""
     _progress_cmd("--indeterminate " + _q(text), force=True)
     if S.screen:
@@ -222,14 +225,16 @@ def stage(text: str) -> None:
 
 def progress(done: float, total: float | None, speed: float | None = None, eta: float | None = None,
              stage_text: str = "Downloading") -> None:
+    stage_text = tr(stage_text)
     S.stage = stage_text
     S.pct = done / total * 100 if total else None
     parts = []
     if speed:
         parts.append(f"{speed / 1e6:.1f} MB/s")
     if eta is not None:
-        parts.append(f"{int(eta) // 60}:{int(eta) % 60:02d} left")
-    parts.append(f"{done / 1e6:.1f} MB" + (f" of {total / 1e6:.1f} MB" if total else ""))
+        parts.append(tr("{time} left").format(time=f"{int(eta) // 60}:{int(eta) % 60:02d}"))
+    parts.append(tr("{done} of {total}").format(done=f"{done / 1e6:.1f} MB", total=f"{total / 1e6:.1f} MB")
+                 if total else f"{done / 1e6:.1f} MB")
     S.detail = " · ".join(parts)
     if S.pct is not None:
         _progress_cmd(f"{int(S.pct)}% " + _q(f"{stage_text} · {S.detail}"))
@@ -250,6 +255,7 @@ def progress_done() -> None:
 
 
 def note(text: str) -> None:
+    text = tr(text)
     if S.notes and S.notes[-1] == text:
         return
     S.notes.append(text)
@@ -260,6 +266,7 @@ def note(text: str) -> None:
 
 
 def warn(text: str) -> None:
+    text = tr(text)
     S.notes.append(text.split("\n")[0])
     if S.screen:
         _draw(force=True)
@@ -268,6 +275,7 @@ def warn(text: str) -> None:
 
 
 def finish(ok: bool, lines: list[str], title: str = "") -> None:
+    lines, title = [tr(x) for x in lines], tr(title)
     S.result_ok, S.result, S.pct = ok, lines, None
     _progress_cmd("--done", force=True)
     if title:
@@ -275,10 +283,10 @@ def finish(ok: bool, lines: list[str], title: str = "") -> None:
     if S.screen:
         if ok:
             S.result.append("")
-            S.result.append("Returning to Shortcuts…")
+            S.result.append(tr("Returning to Shortcuts…"))
         _draw(force=True)
     else:
-        _plain(("\nDone" if ok else "\nFailed") + "".join("\n  " + x for x in lines), err=not ok)
+        _plain(("\n" + tr("Done") if ok else "\n" + tr("Failed")) + "".join("\n  " + x for x in lines), err=not ok)
 
 
 def text(body: str) -> None:

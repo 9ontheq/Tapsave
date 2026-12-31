@@ -55,6 +55,7 @@ DEFAULTS: dict = {
         "zip_over": 15,           # zip playlists with more files than this (0 = never)
     },
     "sponsorblock_categories": ["sponsor", "selfpromo", "interaction", "intro", "outro"],
+    "lang": "",                   # en | ja (empty: the language the shortcut asks for, or LANG)
     "cookies": "auto",            # auto | safari | none | path to cookies.txt
     "keep_copy": False,           # also keep a copy in tapsave-data/library
     "big_file_mb": 800,           # bigger files stay in Files > a-Shell > Tapsave (iOS 27.2 Get File limit)

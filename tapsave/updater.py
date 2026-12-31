@@ -115,7 +115,8 @@ def shortcut_update(st: dict, shortcut_version: str | None) -> dict | None:
     if not shortcut_version or not sc.get("url") or not sc.get("version"):
         return None
     if is_newer(sc["version"], shortcut_version):
-        return {"version": sc["version"], "url": sc["url"], "notes": sc.get("notes", "")}
+        from . import i18n
+        return {"version": sc["version"], "url": i18n.shortcut_url(sc), "notes": sc.get("notes", "")}
     return None
 
 

@@ -1,9 +1,9 @@
 {
-  "version": "2.1.0",
-  "notes": "Background downloads on iOS 27 with a-Shell 2.4.2, progress shown in Shortcuts, redesigned status screen, no empty Note dialog",
+  "version": "2.2.0",
+  "notes": "Japanese version (Tapsave-ja), ringtones, trimming with a preview",
   "shortcut": {
-    "version": "2.1.0",
+    "version": "2.2.0",
     "url": "https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave.shortcut",
-    "notes": "Runs in the background on iOS 27 and a-Shell 2.4.2 or later; older versions open a-Shell as before"
+    "notes": "Japanese version, Make a ringtone, Trim with preview"
   }
 }

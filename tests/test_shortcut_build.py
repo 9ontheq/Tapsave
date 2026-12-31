@@ -77,7 +77,7 @@ class BuildTest(unittest.TestCase):
                 else:
                     self.assertIn(name, seen_var, f"variable {name} is used before it is defined")
             seen_uuid.add(p["UUID"])
-            if a["WFWorkflowActionIdentifier"].endswith("setvariable"):
+            if a["WFWorkflowActionIdentifier"].endswith(("setvariable", "appendvariable")):
                 seen_var.add(p["WFVariableName"])
 
     def test_token_positions(self):
@@ -156,8 +156,12 @@ class BuildTest(unittest.TestCase):
 
     def test_items_emitted_once(self):
         # every item's actions appear once (menus only set "pick"), so the shortcut stays small
-        convert = [a for a in self.acts if a["WFWorkflowActionIdentifier"] == bs.PUTFILE]
-        self.assertEqual(len(convert), 1)
+        put = [a for a in self.acts if a["WFWorkflowActionIdentifier"] == bs.PUTFILE]
+        self.assertEqual(len(put), 2)  # Convert, and the ringtone part chosen after downloading
+        trim = [a for a in self.acts if a["WFWorkflowActionIdentifier"].endswith("trimvideo")]
+        self.assertEqual(len(trim), 3)  # Trim with preview, ringtone from a file, ringtone after downloading
+        handlers = [a for a in self.acts if a["WFWorkflowActionIdentifier"].endswith("detect.dictionary")]
+        self.assertEqual(len(handlers), 2)  # the result handler (once) and the link tools quick path
         self.assertLess(len(self.acts), 800)
 
     def test_save_video_asks_resolution(self):

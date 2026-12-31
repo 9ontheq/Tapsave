@@ -9,6 +9,7 @@ Operations:
   trim      keep a section without re-encoding (--section 1:00-2:30)
   audio     extract the audio track (m4a by default, or -a mp3 ...)
   h264      re-encode to H.264 + AAC mp4 for old devices / Windows / web uploads
+  ringtone  ringtone (m4a, up to 30 seconds, short fades; optionally --section)
   strip     remove metadata such as the GPS location (video: no re-encoding; JPEG: lossless)
 """
 
@@ -21,7 +22,8 @@ import sys
 
 from . import env, ui
 
-OPS = ("compress", "gif", "trim", "audio", "h264", "strip")
+OPS = ("compress", "gif", "trim", "audio", "h264", "strip", "ringtone")
+RINGTONE_MAX = 30  # seconds; iPhone ringtones are at most 30 seconds
 VIDEO_IN = {"mp4", "mov", "m4v", "mkv", "webm", "avi", "3gp"}
 AUDIO_IN = {"m4a", "mp3", "aac", "wav", "flac", "ogg", "opus", "caf", "aiff"}
 JPEG_IN = {"jpg", "jpeg"}
@@ -202,6 +204,22 @@ def convert_one(op: str, src: str, out_dir: str, *, target_mb: float = 25, secti
             os.remove(dst)
             _h264(src, dst, section_args(section), vf, int(vkbps * target_mb / size * 0.92), "96k")
         return dst, "video"
+    if op == "ringtone":
+        if not (is_video or ext in AUDIO_IN):
+            raise ConvertFailed(f"{os.path.basename(src)} is not a video or audio file")
+        start, end = 0.0, float("inf")
+        if section:
+            from .media import parse_sections
+            start, end = parse_sections(section)[0]
+        length = duration(src)
+        keep = min(RINGTONE_MAX, end - start, (length - start) if length > start else RINGTONE_MAX)
+        fade = min(1.0, keep / 4)
+        af = f"afade=t=in:d={min(0.3, keep / 10):.2f},afade=t=out:st={keep - fade:.2f}:d={fade:.2f}"
+        dst = out_path(src, out_dir, " (ringtone)", "m4a")
+        if not ffmpeg(f'-ss {start:g} -t {keep:.2f} -i "{src}" -vn -map_metadata -1 -af "{af}" '
+                      f'-c:a aac -b:a 192k -ar 44100 "{dst}"'):
+            raise ConvertFailed("ffmpeg could not make the ringtone")
+        return dst, "ringtone"
     raise ConvertFailed(f"unknown operation: {op}")
 
 

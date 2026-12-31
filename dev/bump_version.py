@@ -2,7 +2,7 @@
 """Release helper: update VERSION and update.json (devices auto-update after you push).
 
     python3 dev/bump_version.py 2.0.1 "What changed"
-    python3 dev/bump_version.py 2.1.0 "What changed" --shortcut 2.1.0   (also rebuilds src/Tapsave.plist)
+    python3 dev/bump_version.py 2.1.0 "What changed" --shortcut 2.1.0   (also rebuilds src/Tapsave.plist and src/Tapsave-ja.plist)
 """
 import argparse
 import json
@@ -38,6 +38,8 @@ if a.shortcut:
     except ImportError:
         pass
     m["shortcut"]["url"] = f"https://github.com/{repo}/releases/latest/download/Tapsave.shortcut"
+    for k in [k for k in m["shortcut"] if k.startswith("url_")]:  # per-language iCloud links (url_ja)
+        del m["shortcut"][k]
 if a.shortcut_url:
     m.setdefault("shortcut", {})["url"] = a.shortcut_url
 with open(path, "w", encoding="utf-8") as f:

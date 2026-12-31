@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from tapsave import INSTALL_DIR, cli, convert, env, extras, media, shortcut, subs  # noqa: E402
+from tapsave import INSTALL_DIR, cli, config, convert, env, extras, media, shortcut, subs  # noqa: E402
 
 
 class TempEnv(unittest.TestCase):
@@ -113,6 +113,30 @@ class ConvertCliTest(TempEnv):
         self.assertEqual([(f["name"], f["save"]) for f in res["files"]], [("IMG_9.jpg", "photos")])
         self.assertFalse(os.path.exists(src))
         self.assertTrue(res["files"][0]["path"].startswith(os.path.join(self.sc, "tapsave-outbox")))
+
+    def test_ringtone_from_inbox(self):
+        src = os.path.join(self.sc, "Trimmed.m4a")
+        open(src, "wb").close()
+
+        def fake_ffmpeg(args):
+            dst = args.rsplit('"', 2)[-2]
+            self.assertIn("-t 30.00", args)
+            self.assertIn("afade=t=out:st=29.00:d=1.00", args)
+            open(dst, "wb").write(b"m4a")
+            return True
+        with mock.patch.object(convert, "ffmpeg", side_effect=fake_ffmpeg), \
+                mock.patch.object(convert, "duration", return_value=45.0), \
+                mock.patch.object(cli.env, "ffmpeg_available", return_value=True):
+            res = self.run_cli("convert", "ringtone", "--inbox")
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["title"], "Ringtone")
+        self.assertEqual([(f["name"], f["save"]) for f in res["files"]], [("Trimmed (ringtone).m4a", "ringtone")])
+        self.assertIn("first 30 seconds", res["message"])
+        self.assertFalse(os.path.exists(src))
+
+    def test_for_ringtone_hands_audio_to_the_shortcut(self):
+        args = cli.build_parser().parse_args(["audio", "--for-ringtone"])
+        self.assertEqual(cli.make_request(args, config.load(), ["https://youtu.be/x"]).save_audio, "ringtone-trim")
 
     def test_no_files(self):
         res = self.run_cli("convert", "gif", "--inbox")

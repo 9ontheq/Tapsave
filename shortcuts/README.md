@@ -1,16 +1,30 @@
 # Shortcut generator
 
-`build_shortcut.py` generates [src/Tapsave.plist](../src/Tapsave.plist), the source of the Tapsave
-shortcut. Installing it is described in the main [README](../README.md#shortcut).
+`build_shortcut.py` generates the sources of the Tapsave shortcut, one per language:
+[src/Tapsave.plist](../src/Tapsave.plist) (English) and [src/Tapsave-ja.plist](../src/Tapsave-ja.plist)
+(Japanese). Installing them is described in the main [README](../README.md#shortcut).
 
 ```sh
-python3 shortcuts/build_shortcut.py            # write src/Tapsave.plist
-python3 shortcuts/build_shortcut.py --check    # exit with 1 if src/Tapsave.plist is out of date
+python3 shortcuts/build_shortcut.py              # write both files
+python3 shortcuts/build_shortcut.py --lang ja    # only the Japanese one
+python3 shortcuts/build_shortcut.py --check      # exit with 1 if a file is out of date
 ```
 
 Options: `--repo owner/name` and `--branch` for forks (the shortcut installs Tapsave from there),
-`--name` for a different shortcut name (set `shortcut_name` in the config to the same value), and
-`--version` to override the shortcut version, which is otherwise read from `update.json`.
+`--name` for a different shortcut name (with one `--lang`), and `--version` to override the shortcut
+version, which is otherwise read from `update.json`.
+
+## Translations
+
+The texts in the code are English. `tapsave/i18n.py` translates them with a catalog per language
+(`tapsave/catalog_ja.py`), where the English text is the key and `{}` stands for a part that changes.
+The builder translates menu items, prompts and alerts when it builds a language, and the shortcut passes
+`--lang` to every Tapsave command, so the program's messages and status screen use the same language.
+Menus still record the English item, so the actions after the menus are the same for every language.
+
+To add a language, add a catalog, its code to `LANGS` and a shortcut name to `SHORTCUT_NAMES` in
+`tapsave/i18n.py`. `python3 tests/i18n_scan.py <lang>` lists the program's texts that have no
+translation yet, and the tests fail while a text in the shortcut or the program is missing.
 The output is deterministic, so changes to the shortcut show up as normal diffs.
 
 ## How the shortcut works

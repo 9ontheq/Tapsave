@@ -266,6 +266,23 @@ class Sim:
         if ident == "selectphoto":
             self.events.append(("selectphoto",))
             return [File("/photos/IMG_1.MOV", "IMG_1.MOV")]
+        if ident == "documentpicker.open":
+            assert p.get("WFShowFilePicker") is True
+            self.events.append(("pickfile",))
+            return [File("/files/song.m4a", "song.m4a")]
+        if ident == "trimvideo":
+            f = v(p["WFInputMedia"])
+            assert isinstance(f, File), f"Trim Media needs a file, got {f!r}"
+            self.events.append(("trim", f.name))
+            ext = f.name.rsplit(".", 1)[-1]
+            return File("/trimmed/" + f.name, f"Trimmed.{ext}")
+        if ident == "appendvariable":
+            name = p["WFVariableName"]
+            cur = self.vars.get(name)
+            cur = [] if cur is None else (cur if isinstance(cur, list) else [cur])
+            new = v(p["WFInput"])
+            self.vars[name] = cur + (new if isinstance(new, list) else [new])
+            return None
         if ident == "image.convert":
             assert p.get("WFImagePreserveMetadata") is False
             items = v(p["WFInput"])
@@ -292,6 +309,7 @@ class Sim:
                 raise AssertionError(f"Get File: {path} not found")
             return File(path, path)  # "as a copy" names the file after the whole path
         if ident == "AsheKube.app.a-Shell.PutFileIntent":
-            self.events.append(("putfile", [f.name for f in (v(p["file"]) or [])]))
+            items = v(p["file"]) or []
+            self.events.append(("putfile", [f.name for f in (items if isinstance(items, list) else [items])]))
             return None
         raise AssertionError(f"action not supported by the simulator: {ident}")

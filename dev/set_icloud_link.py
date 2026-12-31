@@ -3,7 +3,7 @@
 
     python3 dev/set_icloud_link.py v2.0.1 https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef
 
-Get the link by adding the release's Tapsave.shortcut to the Shortcuts app and choosing
+Get the link by adding the release's Tapsave.shortcut (or Tapsave-ja.shortcut, with --lang ja) to the Shortcuts app and choosing
 Share > Copy iCloud Link. The script then
 
 1. puts the link at the top of the release's "Install" section (replacing an earlier iCloud link), and
@@ -24,29 +24,31 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 ICLOUD_RE = re.compile(r"^https://www\.icloud\.com/shortcuts/[0-9a-f]{32}/?$")
-ICLOUD_LINE = re.compile(r"^- iCloud link: .*\n?", re.M)
+LABELS = {"en": "iCloud link", "ja": "iCloud link (Japanese)"}
 
 
 def run(cmd: list[str], **kw) -> str:
     return subprocess.run(cmd, check=True, capture_output=True, text=True, **kw).stdout
 
 
-def add_link(notes: str, url: str) -> str:
+def add_link(notes: str, url: str, lang: str = "en") -> str:
     """Put "- iCloud link: URL" first in the Install section (pure function)."""
-    line = f"- iCloud link: {url}\n"
-    notes = ICLOUD_LINE.sub("", notes)
+    label = LABELS[lang]
+    line = f"- {label}: {url}\n"
+    notes = re.sub(r"^- " + re.escape(label) + r": .*\n?", "", notes, flags=re.M)
     m = re.search(r"^## Install\n(?:.*\n)*?(?=^- )", notes, re.M)
     if m:
         return notes[:m.end()] + line + notes[m.end():]
     return notes.rstrip("\n") + ("\n\n" if notes.strip() else "") + "## Install\n\n" + line
 
 
-def set_update_json(url: str, path: str) -> bool:
+def set_update_json(url: str, path: str, lang: str = "en") -> bool:
+    key = "url" if lang == "en" else f"url_{lang}"
     with open(path, encoding="utf-8") as f:
         m = json.load(f)
-    if m.setdefault("shortcut", {}).get("url") == url:
+    if m.setdefault("shortcut", {}).get(key) == url:
         return False
-    m["shortcut"]["url"] = url
+    m["shortcut"][key] = url
     with open(path, "w", encoding="utf-8") as f:
         json.dump(m, f, ensure_ascii=False, indent=2)
         f.write("\n")
@@ -57,6 +59,8 @@ def main(argv=None, runner=run) -> int:
     ap = argparse.ArgumentParser(description="Add an iCloud link of the shortcut to a GitHub release")
     ap.add_argument("tag", help="release tag, e.g. v2.0.1")
     ap.add_argument("url", help="https://www.icloud.com/shortcuts/...")
+    ap.add_argument("--lang", choices=list(LABELS), default="en",
+                    help="which shortcut the link is for (ja: Tapsave-ja.shortcut; sets shortcut.url_ja)")
     ap.add_argument("--notes-only", action="store_true", help="only edit the release notes")
     ap.add_argument("--push", action="store_true", help="commit and push update.json")
     a = ap.parse_args(argv)
@@ -71,7 +75,7 @@ def main(argv=None, runner=run) -> int:
     except (subprocess.CalledProcessError, FileNotFoundError) as e:
         print(f"error: could not read release {a.tag} with gh: {getattr(e, 'stderr', '') or e}", file=sys.stderr)
         return 1
-    new = add_link(notes, url)
+    new = add_link(notes, url, a.lang)
     if new != notes:
         import tempfile
         with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
@@ -87,7 +91,7 @@ def main(argv=None, runner=run) -> int:
     if a.notes_only:
         return 0
     path = os.path.join(ROOT, "update.json")
-    if set_update_json(url, path):
+    if set_update_json(url, path, a.lang):
         print("Set shortcut.url in update.json")
         if a.push:
             runner(["git", "-C", ROOT, "commit", "-m", f"Point shortcut updates to the iCloud link of {a.tag}",
