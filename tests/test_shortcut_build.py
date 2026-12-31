@@ -158,7 +158,7 @@ class BuildTest(unittest.TestCase):
         # every item's actions appear once (menus only set "pick"), so the shortcut stays small
         convert = [a for a in self.acts if a["WFWorkflowActionIdentifier"] == bs.PUTFILE]
         self.assertEqual(len(convert), 1)
-        self.assertLess(len(self.acts), 700)
+        self.assertLess(len(self.acts), 800)
 
     def test_save_video_asks_resolution(self):
         menus = [a["WFWorkflowActionParameters"] for a in self.acts

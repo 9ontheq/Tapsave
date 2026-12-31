@@ -24,6 +24,9 @@ MAX_URL = 60000
 
 
 def encode_payload(result: dict) -> str:
+    # Leave out an empty message: the shortcut shows a "Note" alert whenever the key has a value
+    if not str(result.get("message") or "").strip():
+        result = {k: v for k, v in result.items() if k != "message"}
     raw = json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     raw += b" " * ((3 - len(raw) % 3) % 3)
     return PREFIX + base64.urlsafe_b64encode(raw).decode("ascii")

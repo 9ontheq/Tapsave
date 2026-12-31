@@ -31,6 +31,17 @@ ASHELL = {"BundleIdentifier": "AsheKube.app.a-Shell", "Name": "a-Shell", "TeamId
 EXEC = "AsheKube.app.a-Shell.ExecuteCommandIntent"
 GETFILE = "AsheKube.app.a-Shell.GetFileIntent"
 PUTFILE = "AsheKube.app.a-Shell.PutFileIntent"
+# "Execute Long Command" (a-Shell 2.4.2+, iOS 27+): runs in the background with progress shown by Shortcuts.
+# It is an App Intents action, which shortcut files describe with an AppIntentDescriptor.
+LONG = "AsheKube.app.a-Shell.ExecuteLongCommandIntent"
+LONG_DESCRIPTOR = {"TeamIdentifier": "VG8Z23C8YL", "BundleIdentifier": "AsheKube.app.a-Shell", "Name": "a-Shell",
+                   "AppIntentIdentifier": "ExecuteLongCommandIntent"}
+LONG_MIN_IOS, LONG_MIN_ASHELL = 27, (2, 4, 2)
+# Decides between the two ways of running, in the a-Shell extension. $APPVERSION may be empty there; then the
+# iOS version alone decides (a-Shell is kept up to date by the App Store).
+LONG_CHECK = ("awk -v a=$APPVERSION -v i={ios} 'BEGIN{{n=split(a,x,\".\");split(i,y,\".\");"
+              "v=x[1]*10000+x[2]*100+x[3];"
+              "print ((y[1]+0>={min_ios}) && (n<2 || v>={min_ashell})) ? \"TAPSAVE_LONG\" : \"TAPSAVE_APP\"}}'")
 
 # WFCondition values
 IS, IS_NOT, CONTAINS, HAS_VALUE, NO_VALUE = 4, 5, 99, 100, 101
@@ -587,27 +598,11 @@ def context_menu(b: "Builder", tapsave_rel: str, name: str) -> None:
     dispatch(b, tapsave_rel)
 
 
-def build(name: str, repo: str, branch: str, version: str) -> dict:
-    b = Builder()
-    # the copy in $SHORTCUTS, which the a-Shell extension can see (used for quick link tools)
-    tapsave_rel = "python3 tapsave/tapsave.py"
+def handle_result(b: "Builder", src: dict, name: str) -> None:
+    """Save the files of a tapsave-result:<base64url JSON> text and show the outcome, then stop.
 
-    b.comment(f"{name} {version}\nShortcut for Tapsave (https://github.com/{repo}).\n"
-              f"Keep the name \"{name}\": a-Shell calls this shortcut back by name.")
-    b.settext("scVersion", version)
-    b.settext("scName", name)
-
-    # ---------------- input (share sheet or clipboard)
-    b.if_(as_text(INPUT), HAS_VALUE)
-    b.setvar("inputText", as_text(INPUT))
-    b.else_()
-    b.setvar("inputText", as_text(CLIPBOARD))
-    b.end_if()
-
-    # ---------------- result from a-Shell
-    b.comment("RESULT HANDLER: a-Shell calls back with tapsave-result:<base64url JSON>")
-    b.if_(var("inputText"), CONTAINS, "tapsave-result:")
-    r = b.add("text.replace", {"WFInput": b.tok(var("inputText")), "WFReplaceTextRegularExpression": True,
+    Used for results sent back by a-Shell (shortcut input) and for the output of Execute Long Command."""
+    r = b.add("text.replace", {"WFInput": b.tok(as_text(src)), "WFReplaceTextRegularExpression": True,
                                "WFReplaceTextFind": r"^[\s\S]*?tapsave-result:|\s+$", "WFReplaceTextReplace": ""},
               "Updated Text")
     r = b.add("text.replace", {"WFInput": b.tok(r), "WFReplaceTextFind": "-", "WFReplaceTextReplace": "+"},
@@ -684,6 +679,29 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     b.end_menu()
     b.end_if()
     b.exit()
+
+
+def build(name: str, repo: str, branch: str, version: str) -> dict:
+    b = Builder()
+    # the copy in $SHORTCUTS, which the a-Shell extension can see (used for quick link tools)
+    tapsave_rel = "python3 tapsave/tapsave.py"
+
+    b.comment(f"{name} {version}\nShortcut for Tapsave (https://github.com/{repo}).\n"
+              f"Keep the name \"{name}\": a-Shell calls this shortcut back by name.")
+    b.settext("scVersion", version)
+    b.settext("scName", name)
+
+    # ---------------- input (share sheet or clipboard)
+    b.if_(as_text(INPUT), HAS_VALUE)
+    b.setvar("inputText", as_text(INPUT))
+    b.else_()
+    b.setvar("inputText", as_text(CLIPBOARD))
+    b.end_if()
+
+    # ---------------- result from a-Shell
+    b.comment("RESULT HANDLER: a-Shell calls back with tapsave-result:<base64url JSON>")
+    b.if_(var("inputText"), CONTAINS, "tapsave-result:")
+    handle_result(b, var("inputText"), name)
     b.end_if()
 
     # ---------------- automation: running the shortcut with the text "tapsave-sync" syncs subscriptions
@@ -709,6 +727,26 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
         " --shortcut ", var("scName"),
         f"; else echo; echo Could not download Tapsave from https://github.com/{repo} ."
         " Check the connection, and that the repository exists and is public.; fi'"))
+    # Background path (iOS 27+): Execute Long Command shows the progress in Shortcuts, a-Shell stays closed,
+    # and the result comes back as the action's output. Falls back to opening a-Shell when unavailable.
+    b.comment("BACKGROUND: use Execute Long Command when iOS and a-Shell support it")
+    ios = b.add("getdevicedetails", {"WFDeviceDetail": "System Version"}, "System Version")
+    a, mid = LONG_CHECK.split("{ios}")
+    mid = mid.format(min_ios=LONG_MIN_IOS, min_ashell=LONG_MIN_ASHELL[0] * 10000 + LONG_MIN_ASHELL[1] * 100
+                     + LONG_MIN_ASHELL[2])
+    chk = b.ashell(b.tok(a, ios, mid), "close")
+    b.if_(as_text(chk), CONTAINS, "TAPSAVE_LONG")
+    long_cmd = b.text(f"dash -c 'if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64 ", var("b64"),
+                      " --sc-version ", var("scVersion"), " --progress; else echo TAPSAVE_NOT_INSTALLED; fi'")
+    out = b.add(LONG, {"AppIntentDescriptor": dict(LONG_DESCRIPTOR), "command": b.tok(long_cmd),
+                       "keepGoing": True}, "Output")
+    b.setvar("longOut", out)
+    b.if_(as_text(var("longOut")), CONTAINS, "tapsave-result:")
+    handle_result(b, var("longOut"), name)
+    b.end_if()
+    b.end_if()
+
+    # App path: open a-Shell and run there; Tapsave calls this shortcut back with the result
     b.add("openapp", {"WFAppIdentifier": ASHELL["BundleIdentifier"], "WFSelectedApp": ASHELL})
     b.add("delay", {"WFDelayTime": 1})
     b.ashell(b.tok(var("cmd")), "open")

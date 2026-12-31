@@ -27,7 +27,7 @@ import time
 
 from . import env
 
-BOLD, DIM, RED, GREEN, RESET = "\033[1m", "\033[2m", "\033[31m", "\033[32m", "\033[0m"
+BOLD, DIM, RED, GREEN, CYAN, RESET = "\033[1m", "\033[2m", "\033[31m", "\033[32m", "\033[36m", "\033[0m"
 # Cursor home, clear the screen, and clear the scrollback (so old runs do not pile up in a-Shell)
 CLEAR = "\033[H\033[2J\033[3J"
 
@@ -37,6 +37,8 @@ class _State:
         self.screen = False
         self.quiet = False
         self.task = ""
+        self.icon = ""
+        self.frame = 0
         self.subtitle = ""
         self.stage = ""
         self.pct: float | None = None
@@ -45,15 +47,21 @@ class _State:
         self.result: list[str] = []
         self.result_ok: bool | None = None
         self.last_draw = 0.0
+        self.report = False      # report to Shortcuts with a-Shell's `progress` command
+        self.last_report = 0.0
 
 
 S = _State()
 
 
-def setup(quiet: bool = False) -> None:
-    """Choose the mode. Called once by the CLI."""
+def setup(quiet: bool = False, report: bool = False) -> None:
+    """Choose the mode. Called once by the CLI.
+
+    report: running under a-Shell's "Execute Long Command"; nothing is shown on screen, and progress is
+    reported to Shortcuts with the `progress` command (`progress P% text`, `progress --title text`)."""
     mode = os.environ.get("TAPSAVE_UI")
-    S.quiet = quiet
+    S.quiet = quiet or report
+    S.report = report
     # a-Shell's output may not look like a terminal to Python, so do not require isatty() there
     S.screen = not quiet and (mode == "screen" or (mode != "plain" and env.is_ashell()))
     if S.screen:
@@ -71,12 +79,39 @@ def close() -> None:
 
 
 def _width() -> int:
-    return max(28, min(shutil.get_terminal_size((40, 20)).columns, 60))
+    return max(30, min(shutil.get_terminal_size((40, 20)).columns, 60))
+
+
+def _dw(ch: str) -> int:
+    """Display width of a character (CJK and emoji take two cells)."""
+    import unicodedata
+    if ch in "\u200d\ufe0f" or unicodedata.combining(ch):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in "WF" else 1
+
+
+def _fit(text: str, n: int) -> str:
+    """Cut to n display cells (with …) and pad to exactly n."""
+    text = " ".join(str(text).split())
+    out, w = "", 0
+    for ch in text:
+        cw = _dw(ch)
+        if w + cw > n - (1 if sum(_dw(c) for c in text) > n else 0):
+            out += "…"
+            w += 1
+            break
+        out += ch
+        w += cw
+    return out + " " * max(0, n - w)
 
 
 def _cut(text: str, n: int) -> str:
-    text = " ".join(str(text).split())
-    return text if len(text) <= n else text[:n - 1] + "…"
+    return _fit(text, n).rstrip()
+
+
+LOGO = ["▀█▀ ▄▀█ █▀█ █▀ ▄▀█ █ █ █▀▀",
+        " █  █▀█ █▀▀ ▄█ █▀█ ▀▄▀ ██▄"]
+SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
 
 def _draw(force: bool = False) -> None:
@@ -84,33 +119,58 @@ def _draw(force: bool = False) -> None:
     if not force and now - S.last_draw < 0.25:
         return
     S.last_draw = now
+    S.frame = getattr(S, "frame", 0) + 1
     w = _width()
-    rule = DIM + "─" * w + RESET
-    lines = [f"{BOLD}Tapsave{RESET}", rule]
-    if S.task:
-        lines.append(BOLD + _cut(S.task, w) + RESET)
+    inner = w - 4  # "│ " + text + " │"
+
+    def row(text: str = "", style: str = "") -> str:
+        body = _fit(text, inner)
+        return DIM + "│ " + RESET + (style + body + RESET if style else body) + DIM + " │" + RESET
+
+    from . import __version__
+    lines = [CYAN + LOGO[0] + RESET, CYAN + LOGO[1] + RESET + DIM + f"  {__version__}" + RESET] if w >= 32 else \
+        [BOLD + "Tapsave" + RESET]
+    lines.append(DIM + "╭" + "─" * (w - 2) + "╮" + RESET)
+    lines.append(row((S.icon + " " if S.icon else "") + (S.task or "Tapsave"), BOLD))
     if S.subtitle:
-        lines.append(DIM + _cut(S.subtitle, w) + RESET)
-    lines.append("")
+        lines.append(row(S.subtitle, DIM))
+    lines.append(DIM + "├" + "─" * (w - 2) + "┤" + RESET)
     if S.result_ok is None:
-        if S.stage:
-            lines.append("● " + _cut(S.stage, w - 2))
+        spin = SPIN[S.frame % len(SPIN)]
+        lines.append(row(f"{spin} {S.stage or 'Working'}"))
         if S.pct is not None:
-            bar_w = w - 6
+            bar_w = inner - 6
             fill = int(bar_w * min(max(S.pct, 0), 100) / 100)
-            lines.append("█" * fill + DIM + "░" * (bar_w - fill) + RESET + f" {S.pct:3.0f}%")
+            bar = "█" * fill + "░" * (bar_w - fill)
+            lines.append(DIM + "│ " + RESET + CYAN + bar[:fill] + RESET + DIM + bar[fill:] + RESET
+                         + f" {S.pct:4.0f}%" + DIM + " │" + RESET)
         if S.detail:
-            lines.append(DIM + _cut(S.detail, w) + RESET)
+            lines.append(row(S.detail, DIM))
     else:
-        mark = f"{GREEN}✓ Done{RESET}" if S.result_ok else f"{RED}✕ Failed{RESET}"
-        lines.append(BOLD + mark + RESET)
-        lines += [_cut(x, w) for x in S.result]
-    if S.notes:
-        lines.append("")
-        lines += [DIM + "· " + _cut(n, w - 2) + RESET for n in S.notes[-3:]]
-    lines.append(rule)
+        lines.append(row("✓ Done" if S.result_ok else "✕ Failed", (GREEN if S.result_ok else RED) + BOLD))
+        for x in S.result:
+            lines.append(row(x))
+    lines.append(DIM + "╰" + "─" * (w - 2) + "╯" + RESET)
+    for n in S.notes[-3:]:
+        lines.append(DIM + "  · " + _cut(n, w - 4) + RESET)
     sys.stdout.write(CLEAR + "\n".join(lines) + "\n")
     sys.stdout.flush()
+
+
+def _progress_cmd(args: str, force: bool = False) -> None:
+    if not S.report:
+        return
+    if not force:  # percentage updates: about once a second is enough for Shortcuts
+        now = time.time()
+        if now - S.last_report < 1.0:
+            return
+        S.last_report = now
+    env.run_command("progress " + args)
+
+
+def _q(text: str) -> str:
+    """Quote for ios_system: single quotes, without quotes inside."""
+    return "'" + " ".join(str(text).replace("'", "").split())[:200] + "'"
 
 
 def _plain(text: str, err: bool = False) -> None:
@@ -122,9 +182,19 @@ def _plain(text: str, err: bool = False) -> None:
 # API used by the rest of Tapsave
 # --------------------------------------------------------------------------
 
+ICONS = (("video", "🎬"), ("audio", "🎵"), ("images", "📷"), ("post", "📱"), ("playlist", "📃"),
+         ("thumbnail", "📷"), ("qr", "🔳"), ("subscriptions", "📺"), ("updat", "🔄"), ("setting up", "📦"),
+         ("test", "🧪"), ("compress", "🎥"), ("gif", "🎥"), ("trim", "🎥"), ("convert", "🎥"),
+         ("extract", "🎵"), ("metadata", "🎥"), ("resum", "🔄"))
+
+
 def begin(task: str, subtitle: str = "") -> None:
+    low = task.lower()
+    S.icon = next((icon for word, icon in ICONS if word in low), "⚡")
     S.task, S.subtitle, S.stage, S.pct, S.detail = task, subtitle, "Starting", None, ""
     S.notes, S.result, S.result_ok = [], [], None
+    _progress_cmd("--title " + _q(task), force=True)
+    _progress_cmd("--indeterminate " + _q(subtitle or "Starting"), force=True)
     if S.screen:
         _draw(force=True)
     else:
@@ -134,6 +204,7 @@ def begin(task: str, subtitle: str = "") -> None:
 def item(subtitle: str) -> None:
     """The thing being worked on now (a URL, a title, a file name)."""
     S.subtitle = subtitle
+    _progress_cmd("--indeterminate " + _q(subtitle), force=True)
     if S.screen:
         _draw(force=True)
     else:
@@ -142,6 +213,7 @@ def item(subtitle: str) -> None:
 
 def stage(text: str) -> None:
     S.stage, S.pct, S.detail = text, None, ""
+    _progress_cmd("--indeterminate " + _q(text), force=True)
     if S.screen:
         _draw(force=True)
     else:
@@ -159,6 +231,10 @@ def progress(done: float, total: float | None, speed: float | None = None, eta: 
         parts.append(f"{int(eta) // 60}:{int(eta) % 60:02d} left")
     parts.append(f"{done / 1e6:.1f} MB" + (f" of {total / 1e6:.1f} MB" if total else ""))
     S.detail = " · ".join(parts)
+    if S.pct is not None:
+        _progress_cmd(f"{int(S.pct)}% " + _q(f"{stage_text} · {S.detail}"))
+    else:
+        _progress_cmd("--indeterminate " + _q(f"{stage_text} · {S.detail}"))
     if S.screen:
         _draw()
     elif not S.quiet:
@@ -193,12 +269,13 @@ def warn(text: str) -> None:
 
 def finish(ok: bool, lines: list[str], title: str = "") -> None:
     S.result_ok, S.result, S.pct = ok, lines, None
+    _progress_cmd("--done", force=True)
     if title:
         S.subtitle = title
     if S.screen:
         if ok:
             S.result.append("")
-            S.result.append(DIM + "Returning to Shortcuts…" + RESET)
+            S.result.append("Returning to Shortcuts…")
         _draw(force=True)
     else:
         _plain(("\nDone" if ok else "\nFailed") + "".join("\n  " + x for x in lines), err=not ok)

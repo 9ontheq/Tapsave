@@ -164,8 +164,12 @@ shared and no link in the clipboard opens the full menu directly:
 | Link tools | Shorten, clean, expand, or make a QR code. See [Link tools](#link-tools). |
 | More | Video info, gallery-dl, other engines, resume, update, history, diagnostics, log in, test saving, clean up, setup. |
 
-a-Shell opens while a download runs and shows a status screen with the current step and a progress bar.
-Keep it in the foreground, because iOS suspends it in the background.
+On iOS 27 or later with a-Shell 2.4.2 or later, the work runs in the background with a-Shell's Execute Long
+Command action: a-Shell does not open, Shortcuts shows the progress, and you can switch to other apps while
+it runs. The shortcut checks the iOS and a-Shell versions each time and uses the method below otherwise.
+
+On older versions, a-Shell opens while a download runs and shows a status screen with the current step and a
+progress bar. Keep it in the foreground, because iOS suspends it in the background.
 When the job is done, a-Shell calls the shortcut again, which saves the files and shows a notification.
 
 Some sites need you to be logged in, Instagram in particular. Choose More > Log in, pick the site, and log
@@ -350,7 +354,7 @@ then tries the fallback engines. More > Update upgrades everything manually.
 | Instagram fails | Log in. After many downloads in a short time Instagram blocks requests for a while. |
 | X fails | Videos work without login. Sensitive posts, protected accounts and some image posts need a login. |
 | The file went to Files instead of Photos | The format (VP9, AV1) does not play in Photos. Keep `video.compat` on. |
-| The download stops | Keep a-Shell in the foreground. More > Resume last download continues it. |
+| The download stops | On iOS 26 or earlier, keep a-Shell in the foreground (iOS 27 runs it in the background). More > Resume last download continues it. |
 | Very large videos are not saved to Photos | Since iOS 27.2, a-Shell's Get File has to load files into memory ([a-Shell issue 1138](https://github.com/holzschu/a-shell/issues/1138)), which fails for very large files. Files over `big_file_mb` stay in Files > On My iPhone > a-Shell > Tapsave; save them to Photos from there. |
 | The shortcut reports a problem after a-Shell says Done | Run More > Test saving. It saves a small test video, image and text file and shows an alert after each step; the last alert shown tells which step fails. |
 | The shortcut does not come back | The shortcut must be named Tapsave, or match `shortcut_name` in the config. |

@@ -261,6 +261,27 @@ class UiTest(TempEnv):
         self.assertEqual(frames[-1].count("a note"), 1)
         ui.S.screen = False
 
+    def test_fit_uses_display_width(self):
+        from tapsave import ui
+        for text in ("日本語のとても長い動画タイトルがここに入ります", "short", "🎬 Saving video", "a" * 80):
+            out = ui._fit(text, 30)
+            self.assertEqual(sum(ui._dw(c) for c in out), 30, out)
+        self.assertTrue(ui._fit("a" * 80, 30).rstrip().endswith("…"))
+
+    def test_progress_reporting_for_execute_long_command(self):
+        from tapsave import ui
+        calls = []
+        with mock.patch.object(env, "run_command", side_effect=lambda c, timeout=None: calls.append(c) or 0):
+            ui.setup(report=True)
+            ui.begin("Saving video", "youtu.be/x")
+            ui.progress(5e6, 10e6, 2e6, 3)
+            ui.finish(True, [])
+        ui.S.report = False
+        ui.S.quiet = False
+        self.assertEqual(calls[0], "progress --title 'Saving video'")
+        self.assertIn("progress 50% 'Downloading · 2.0 MB/s · 0:03 left · 5.0 MB of 10.0 MB'", calls)
+        self.assertEqual(calls[-1], "progress --done")
+
     def test_selftest(self):
         sent = {}
         with mock.patch.object(shortcut, "send", side_effect=lambda n, r: sent.update(res=r)):
@@ -269,6 +290,27 @@ class UiTest(TempEnv):
         self.assertTrue(r["debug"])
         self.assertIn("files", [f["save"] for f in r["files"]])
         self.assertTrue(all(os.path.exists(f["path"]) for f in r["files"]))
+
+
+# ---------------------------------------------------------------- the "Note" alert
+class NoteTest(TempEnv):
+    def test_empty_message_is_left_out(self):
+        text = shortcut.encode_payload(shortcut.make_result("ok", "", title="t", files=[]))
+        self.assertNotIn("message", shortcut.decode_payload(text))
+        text = shortcut.encode_payload(shortcut.make_result("ok", "  \n", title="t"))
+        self.assertNotIn("message", shortcut.decode_payload(text))
+        self.assertEqual(shortcut.decode_payload(shortcut.encode_payload(
+            shortcut.make_result("partial", "one failed")))["message"], "one failed")
+
+    def test_update_note_not_added_to_successful_saves(self):
+        from tapsave import updater
+        sent = {}
+        ok = shortcut.make_result("ok", "", title="t")
+        with mock.patch.object(updater, "auto", return_value={"code_updated": "9.9.9"}), \
+                mock.patch.object(cli, "cmd_download", return_value=ok), \
+                mock.patch.object(shortcut, "send", side_effect=lambda n, r: sent.update(res=r)):
+            cli.main(["video", "https://youtu.be/x"])
+        self.assertNotIn("message", shortcut.decode_payload(shortcut.encode_payload(sent["res"])))
 
 
 # ---------------------------------------------------------------- big files

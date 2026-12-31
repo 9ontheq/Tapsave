@@ -23,8 +23,10 @@ files) and shows a short menu for it, with All options leading to the full menu.
 the chosen item; each item's actions are emitted once, after the menus. `kind_of()` mirrors the rules
 in Python for the tests.
 
-Commands run in the a-Shell app through the Execute Command action, with the shared text passed in
-Base64. If Tapsave is not installed yet, the same command downloads and runs `bootstrap.py` instead.
+On iOS 27+ with a-Shell 2.4.2+ (checked with Get Device Details and `$APPVERSION` in the a-Shell extension),
+commands run with Execute Long Command: in the background, with `tapsave --progress` reporting progress
+through a-Shell's `progress` command and printing the result as the action's output. Otherwise commands run
+in the a-Shell app through the Execute Command action, with the shared text passed in Base64. If Tapsave is not installed yet, the same command downloads and runs `bootstrap.py` instead.
 The link tools first try to run inside the a-Shell extension, so that the app does not have to open.
 Sharing photos without location is done by the shortcut alone.
 

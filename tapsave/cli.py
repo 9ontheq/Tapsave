@@ -75,6 +75,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--sc-version", help="version of the calling shortcut (for update notices)")
     g.add_argument("--emit", action="store_true",
                    help="print the result payload to stdout (when run inside the a-Shell extension)")
+    g.add_argument("--progress", action="store_true",
+                   help="report progress with a-Shell's progress command (Execute Long Command); implies --emit")
     g = ap.add_argument_group("update / history / config")
     g.add_argument("--force", action="store_true", help="update: ignore the interval")
     g.add_argument("--rollback", action="store_true", help="update: go back to the previous version")
@@ -606,6 +608,11 @@ def cmd_setup(args, cfg: dict) -> dict:
     return result
 
 
+ERROR_TITLES = {"video": "Saving video", "audio": "Saving audio", "gallery": "Saving images", "auto": "Saving",
+                "resume": "Resuming", "info": "Video info", "update": "Update", "thumb": "Thumbnail",
+                "qr": "QR code", "sync": "Sync", "setup": "Setup", "convert": "Converting", "sub": "Subscriptions",
+                "short": "Short link", "clean": "Clean link", "expand": "Expanded link", "config": "Settings"}
+
 TASK_TITLES = {"resume": "Resuming the last download", "info": "Reading the video info",
                "update": "Checking for updates", "thumb": "Saving the thumbnail", "qr": "Making a QR code",
                "sync": "Checking subscriptions", "setup": "Setting up Tapsave", "sub": "Subscriptions",
@@ -712,7 +719,9 @@ def main(argv: list[str] | None = None) -> int:
         pass
     name = args.shortcut  # where to send the result (none = only print in a-Shell)
     upd: dict = {}
-    ui.setup(quiet=args.emit)
+    if args.progress:
+        args.emit = True
+    ui.setup(quiet=args.emit, report=args.progress and env.is_ashell())
     if args.command in TASK_TITLES:
         ui.begin(TASK_TITLES[args.command])
 
@@ -739,12 +748,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if upd.get("shortcut_update") and "shortcut_update" not in result:
         result["shortcut_update"] = upd["shortcut_update"]
-    if upd.get("code_updated"):
+    if upd.get("code_updated") and result["status"] != "ok":
+        # a successful save only shows a notification; the a-Shell screen already showed the update
         result["message"] = (result.get("message", "") +
                              f"\n\nUpdated Tapsave to {upd['code_updated']} (takes effect next run)").strip()
 
     keep_big_files(result, cfg)
     failed = result["status"] == "error"
+    if failed and not result.get("title"):  # the shortcut shows "Error: <title>"
+        result["title"] = ERROR_TITLES.get(args.command, "Tapsave")
     if failed and not cfg.get("return_on_error", True):
         name = None  # stay in a-Shell so the log can be read
     where = {"photos": "Photos", "files": "Files", "share": "Share", "kept": "a-Shell folder"}

@@ -1,9 +1,9 @@
 {
-  "version": "2.0.4",
-  "notes": "Read result values with Get Dictionary Value before conditions and inputs (fixes 'Choose a value for each parameter of this action')",
+  "version": "2.1.0",
+  "notes": "Background downloads on iOS 27 with a-Shell 2.4.2, progress shown in Shortcuts, redesigned status screen, no empty Note dialog",
   "shortcut": {
-    "version": "2.0.4",
+    "version": "2.1.0",
     "url": "https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave.shortcut",
-    "notes": ""
+    "notes": "Runs in the background on iOS 27 and a-Shell 2.4.2 or later; older versions open a-Shell as before"
   }
 }
