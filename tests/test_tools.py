@@ -1,0 +1,225 @@
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from tapsave import INSTALL_DIR, cli, convert, env, extras, media, shortcut, subs  # noqa: E402
+
+
+class TempEnv(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.sc = os.path.join(self.tmp.name, "shortcuts")
+        os.makedirs(self.sc)
+        self.env = mock.patch.dict(os.environ, {"TAPSAVE_DATA": os.path.join(self.tmp.name, "data"),
+                                                "TAPSAVE_SHORTCUTS": self.sc, "TAPSAVE_ASHELL": "0"})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+
+# ---------------------------------------------------------------- $SHORTCUTS
+class ShortcutsDirTest(TempEnv):
+    def test_outbox_is_in_shortcuts(self):
+        self.assertEqual(env.outbox_dir(), os.path.join(self.sc, "tapsave-outbox"))
+
+    def test_inbox_only_recent_files(self):
+        new = os.path.join(self.sc, "IMG_1.MOV")
+        open(new, "wb").close()
+        os.makedirs(os.path.join(self.sc, "tapsave"))
+        self.assertEqual(env.inbox_files(), [new])
+        self.assertEqual(env.inbox_files(max_age_sec=-1), [])
+
+    def test_mirror(self):
+        self.assertTrue(env.sync_shortcuts_mirror(INSTALL_DIR, "9.9.9-test"))
+        dest = os.path.join(self.sc, "tapsave")
+        self.assertTrue(os.path.exists(os.path.join(dest, "tapsave.py")))
+        self.assertTrue(os.path.exists(os.path.join(dest, "tapsave", "links.py")))
+        with open(os.path.join(dest, "VERSION"), "w") as f:
+            f.write("9.9.9-test")
+        self.assertFalse(env.sync_shortcuts_mirror(INSTALL_DIR, "9.9.9-test"))  # already current
+
+    def test_no_shortcuts_outside_ashell(self):
+        with mock.patch.dict(os.environ, {"TAPSAVE_SHORTCUTS": ""}):
+            self.assertIsNone(env.shortcuts_dir())
+            self.assertTrue(env.outbox_dir().endswith(os.path.join("data", "outbox")))
+
+
+# ---------------------------------------------------------------- convert
+class ConvertPureTest(unittest.TestCase):
+    def test_compress_plan(self):
+        v, h = convert.compress_plan(60, 25, 96)
+        self.assertTrue(3000 < v < 3400)
+        self.assertEqual(h, 720)
+        self.assertEqual(convert.compress_plan(600, 25, 96)[1], 360)
+        with self.assertRaises(convert.ConvertFailed):
+            convert.compress_plan(3600, 10)
+        with self.assertRaises(convert.ConvertFailed):
+            convert.compress_plan(0, 10)
+
+    def test_section_args(self):
+        self.assertEqual(convert.section_args("1:00-2:30"), "-ss 60 -to 150")
+        self.assertEqual(convert.section_args("0:05-"), "-ss 5")
+        self.assertEqual(convert.section_args(""), "")
+
+    def test_strip_jpeg(self):
+        seg = lambda m, body: bytes([0xFF, m]) + (len(body) + 2).to_bytes(2, "big") + body  # noqa: E731
+        jfif, exif, icc = seg(0xE0, b"JFIF\0"), seg(0xE1, b"Exif\0\0GPS..."), seg(0xE2, b"ICC_PROFILE")
+        img = b"\xff\xd8" + jfif + exif + icc + seg(0xFE, b"comment") + b"\xff\xda\x00\x02DATA\xff\xd9"
+        out = convert.strip_jpeg(img)
+        self.assertNotIn(b"Exif", out)
+        self.assertNotIn(b"comment", out)
+        self.assertIn(b"JFIF", out)
+        self.assertIn(b"ICC_PROFILE", out)
+        self.assertTrue(out.endswith(b"DATA\xff\xd9"))
+        with self.assertRaises(convert.ConvertFailed):
+            convert.strip_jpeg(b"PNG")
+
+    def test_out_path_unique(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = convert.out_path("/x/IMG_1.MOV", d, "_trim", "mp4")
+            self.assertEqual(os.path.basename(p), "IMG_1_trim.mp4")
+            open(p, "w").close()
+            self.assertEqual(os.path.basename(convert.out_path("/x/IMG_1.MOV", d, "_trim", "mp4")),
+                             "IMG_1_trim (2).mp4")
+
+    def test_rejects_non_video(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(convert.ConvertFailed):
+                convert.convert_one("gif", "/x/a.jpg", d)
+            with self.assertRaises(convert.ConvertFailed):
+                convert.convert_one("trim", "/x/a.mp4", d)  # no section
+
+
+class ConvertCliTest(TempEnv):
+    def run_cli(self, *argv):
+        sent = {}
+        with mock.patch.object(shortcut, "send", side_effect=lambda n, r: sent.update(res=r)):
+            cli.main(list(argv) + ["--no-update"])
+        return sent["res"]
+
+    def test_inbox_strip_jpeg_deletes_inputs(self):
+        src = os.path.join(self.sc, "IMG_9.JPG")
+        with open(src, "wb") as f:
+            f.write(b"\xff\xd8\xff\xe1\x00\x06Exif\xff\xda\x00\x02D\xff\xd9")
+        res = self.run_cli("convert", "strip", "--inbox")
+        self.assertEqual(res["status"], "ok", res["message"])
+        self.assertEqual([(f["name"], f["save"]) for f in res["files"]], [("IMG_9.jpg", "photos")])
+        self.assertFalse(os.path.exists(src))
+        self.assertTrue(res["files"][0]["path"].startswith(os.path.join(self.sc, "tapsave-outbox")))
+
+    def test_no_files(self):
+        res = self.run_cli("convert", "gif", "--inbox")
+        self.assertEqual(res["status"], "error")
+
+    def test_bad_op(self):
+        self.assertEqual(self.run_cli("convert", "explode")["status"], "error")
+
+
+# ---------------------------------------------------------------- subscriptions
+class SubsTest(TempEnv):
+    ENTRIES = [{"id": "a1", "ie_key": "Youtube"}, {"id": "b2", "ie_key": "Youtube"}]
+
+    def peeker(self, url, latest, cookies=None):
+        return "Some Channel - Videos", self.ENTRIES[:latest]
+
+    def test_normalize(self):
+        self.assertEqual(subs.normalize("https://www.youtube.com/@name"), "https://www.youtube.com/@name/videos")
+        self.assertEqual(subs.normalize("https://youtube.com/@name/?si=x"), "https://youtube.com/@name/videos")
+        u = "https://www.youtube.com/playlist?list=PL1"
+        self.assertEqual(subs.normalize(u), u)
+
+    def test_add_from_now_marks_existing(self):
+        s, marked = subs.add("https://www.youtube.com/@x", latest=2, peeker=self.peeker)
+        self.assertEqual((s["name"], marked), ("Some Channel", 2))
+        self.assertEqual(subs.read_archive(), {"youtube a1", "youtube b2"})
+        with self.assertRaises(subs.SubError):
+            subs.add("https://www.youtube.com/@x", peeker=self.peeker)
+
+    def test_add_include_existing(self):
+        _, marked = subs.add("https://www.youtube.com/@y", from_now=False, peeker=self.peeker)
+        self.assertEqual(marked, 0)
+        self.assertEqual(subs.read_archive(), set())
+
+    def test_remove(self):
+        subs.add("https://www.youtube.com/@x", peeker=self.peeker)
+        self.assertEqual(subs.remove(1)["name"], "Some Channel")
+        with self.assertRaises(subs.SubError):
+            subs.remove(1)
+
+    def test_sync_runs_each_subscription_with_archive(self):
+        subs.save([{"url": "https://www.youtube.com/@a/videos", "name": "A", "mode": "video", "latest": 3},
+                   {"url": "https://www.youtube.com/@b/videos", "name": "B", "mode": "audio", "latest": 1}])
+        reqs = []
+
+        def fake_run(req, ffmpeg, keep_outbox=False, **k):
+            reqs.append((req, keep_outbox))
+            if req.mode == "audio":
+                p = os.path.join(env.outbox_dir(), "B - x.m4a")
+                os.makedirs(env.outbox_dir(), exist_ok=True)
+                open(p, "w").close()
+                return {"files": [(p, "files")], "title": "x", "errors": []}
+            return {"files": [], "title": "", "errors": []}
+        sent = {}
+        with mock.patch.object(media, "run", side_effect=fake_run), \
+                mock.patch.object(env, "ffmpeg_available", return_value=True), \
+                mock.patch.object(shortcut, "send", side_effect=lambda n, r: sent.update(res=r)):
+            cli.main(["sync", "--no-update"])
+        self.assertEqual([(r.mode, r.items, r.engine, r.playlist, k) for r, k in reqs],
+                         [("video", "1-3", "ytdlp", True, True), ("audio", "1-1", "ytdlp", True, True)])
+        self.assertTrue(all(r.archive == subs.archive_path() for r, _ in reqs))
+        self.assertEqual(sent["res"]["title"], "Sync: 1 new")
+        o = media.build_ytdlp_opts(reqs[0][0], "/w", True)
+        self.assertEqual((o["download_archive"], o["playlist_items"]), (subs.archive_path(), "1-3"))
+
+    def test_sync_nothing_new(self):
+        subs.save([{"url": "u", "name": "A", "mode": "video", "latest": 3}])
+        sent = {}
+        with mock.patch.object(media, "run", return_value={"files": [], "title": "", "errors": []}), \
+                mock.patch.object(env, "ffmpeg_available", return_value=True), \
+                mock.patch.object(shortcut, "send", side_effect=lambda n, r: sent.update(res=r)):
+            cli.main(["sync", "--no-update"])
+        self.assertEqual((sent["res"]["status"], sent["res"]["message"]), ("info", "No new videos."))
+
+
+# ---------------------------------------------------------------- thumbnails / QR
+class ExtrasTest(unittest.TestCase):
+    def test_youtube_urls(self):
+        self.assertEqual(extras.youtube_thumbnail_urls("https://youtu.be/jNQXAC9IVRw?si=x")[0],
+                         "https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg")
+        self.assertEqual(len(extras.youtube_thumbnail_urls("https://www.youtube.com/shorts/abcdefghijk")), 3)
+        self.assertEqual(extras.youtube_thumbnail_urls("https://example.com"), [])
+
+    def test_best_thumbnail(self):
+        info = {"thumbnails": [{"url": "s", "width": 120, "height": 90}, {"url": "l", "width": 1280, "height": 720},
+                               {"url": "n"}]}
+        self.assertEqual(extras.best_thumbnail(info), "l")
+        self.assertEqual(extras.best_thumbnail({"thumbnail": "t"}), "t")
+
+    def test_og_image(self):
+        self.assertEqual(extras.og_image('<meta property="og:image" content="https://a/b.jpg?x=1&amp;y=2">'),
+                         "https://a/b.jpg?x=1&y=2")
+        self.assertEqual(extras.og_image("<meta content='c.png' property='og:image'>"), "c.png")
+        self.assertIsNone(extras.og_image("<html>"))
+
+    def test_qr(self):
+        try:
+            import segno  # noqa: F401
+        except ImportError:
+            self.skipTest("segno not installed")
+        with tempfile.TemporaryDirectory() as d:
+            p = extras.qr_png("https://is.gd/abc", os.path.join(d, "q.png"))
+            with open(p, "rb") as f:
+                self.assertEqual(f.read(8), b"\x89PNG\r\n\x1a\n")
+        with self.assertRaises(extras.ExtraFailed):
+            extras.qr_png("", "/tmp/x.png")
+
+
+if __name__ == "__main__":
+    unittest.main()

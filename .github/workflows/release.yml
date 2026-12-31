@@ -1,0 +1,84 @@
+name: release
+
+# Push a tag such as v2.0.1 to publish a release with the signed shortcut.
+# The shortcut is signed by a signing service (dev/sign_shortcut.py), so no Mac is needed.
+# Run it by hand (Actions > release > Run workflow) to re-sign and replace the file of an existing release.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to re-sign, e.g. v2.0.1"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      SIGNING_SERVICE: ${{ vars.SIGNING_SERVICE || 'shortcuty' }}
+      ROUTINEHUB_API_KEY: ${{ secrets.ROUTINEHUB_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check the tag matches VERSION
+        run: |
+          test "$TAG" = "v$(cat VERSION)" || { echo "tag $TAG does not match VERSION $(cat VERSION)"; exit 1; }
+
+      - run: pip install yt-dlp gallery-dl pytubefix instaloader segno mutagen
+      - run: python -m unittest discover -s tests
+      - run: python shortcuts/build_shortcut.py --check
+
+      - name: Sign the shortcut
+        run: python dev/sign_shortcut.py src/Tapsave.plist -o dist/Tapsave.shortcut
+
+      - name: Publish
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          # Install links: the permanent "latest" download URL, a short link to it and a QR code
+          python - > dist/notes.md <<'EOF'
+          import json, os
+          from tapsave import extras, links
+          repo, tag = os.environ["REPO"], os.environ["TAG"]
+          latest = f"https://github.com/{repo}/releases/latest/download/Tapsave.shortcut"
+          try:
+              short, _ = links.shorten(latest)
+          except links.LinkError:
+              short = ""
+          extras.qr_png(short or latest, "dist/Tapsave-install-QR.png")
+          m = json.load(open("update.json", encoding="utf-8"))
+          print(m.get("notes", ""))
+          print()
+          print("## Install")
+          print()
+          print("Open this link on the iPhone or iPad, then open the downloaded file in Shortcuts:")
+          print()
+          print(f"- {latest}")
+          if short:
+              print(f"- {short} (short link)")
+          print()
+          print("Or scan Tapsave-install-QR.png with the camera. The links always point to the newest release.")
+          print("Tapsave.plist is the unsigned source (see Build the shortcut in the README).")
+          print()
+          print(f"Shortcut version {m['shortcut']['version']}, program version {m['version']}.")
+          EOF
+          cat dist/notes.md
+          cp src/Tapsave.plist dist/Tapsave.plist
+          files="dist/Tapsave.shortcut dist/Tapsave.plist dist/Tapsave-install-QR.png"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $files --clobber
+          else
+            gh release create "$TAG" $files --title "Tapsave $TAG" --notes-file dist/notes.md
+          fi

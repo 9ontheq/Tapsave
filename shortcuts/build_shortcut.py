@@ -1,0 +1,591 @@
+#!/usr/bin/env python3
+"""Generate the Tapsave shortcut
+
+    python3 shortcuts/build_shortcut.py            write src/Tapsave.plist
+    python3 shortcuts/build_shortcut.py --check    fail if src/Tapsave.plist is out of date
+
+src/Tapsave.plist is the shortcut's source, kept in the repository. To install it, rename it to
+Tapsave.shortcut and sign it (see "Build the shortcut" in the README).
+
+How the generated shortcut works:
+  1. If the input is "tapsave-result:...", it is a result from a-Shell: save the files and stop
+  2. If the input is "tapsave-sync" (from an automation), sync the subscriptions
+  3. Otherwise pick an action from the menu, then run tapsave.py in a-Shell (which comes back to step 1).
+     If Tapsave is not installed yet, the same command runs bootstrap.py instead.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import plistlib
+import sys
+import uuid
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from tapsave import DEFAULT_REPO, __version__  # noqa: E402
+from tapsave.sites import LOGIN_URLS  # noqa: E402
+
+OBJ = "￼"
+ASHELL = {"BundleIdentifier": "AsheKube.app.a-Shell", "Name": "a-Shell", "TeamIdentifier": "VG8Z23C8YL"}
+EXEC = "AsheKube.app.a-Shell.ExecuteCommandIntent"
+GETFILE = "AsheKube.app.a-Shell.GetFileIntent"
+PUTFILE = "AsheKube.app.a-Shell.PutFileIntent"
+
+# WFCondition values
+IS, IS_NOT, CONTAINS, HAS_VALUE, NO_VALUE = 4, 5, 99, 100, 101
+
+
+def utf16_len(s: str) -> int:
+    return len(s.encode("utf-16-le")) // 2
+
+
+def as_text(ref: dict) -> dict:
+    return dict(ref, Aggrandizements=[{"Type": "WFCoercionVariableAggrandizement",
+                                       "CoercionItemClass": "WFStringContentItem"}])
+
+
+def key(ref: dict, k: str) -> dict:
+    """Reference to a dictionary value (e.g. status of res)"""
+    return dict(ref, Aggrandizements=[{"Type": "WFDictionaryValueVariableAggrandizement", "DictionaryKey": k}])
+
+
+def var(name: str) -> dict:
+    return {"Type": "Variable", "VariableName": name}
+
+
+INPUT = {"Type": "ExtensionInput"}
+CLIPBOARD = {"Type": "Clipboard"}
+REPEAT_ITEM = var("Repeat Item")
+
+
+class Builder:
+    def __init__(self):
+        self.actions: list[dict] = []
+        self._n = 0
+        self.stack: list[tuple[str, str]] = []
+        self.defined: set[str] = {"Repeat Item"}
+
+    def _uuid(self) -> str:
+        """Deterministic UUIDs, so building twice gives the same file (src/Tapsave.plist stays diffable)."""
+        self._n += 1
+        return str(uuid.uuid5(uuid.NAMESPACE_URL, f"tapsave-shortcut/{self._n}")).upper()
+
+    # -------------------------------------------------- values
+    @staticmethod
+    def tok(*parts) -> dict:
+        """Text made of strings and variable references (WFTextTokenString)"""
+        s, att = "", {}
+        for p in parts:
+            if isinstance(p, dict):
+                att[f"{{{utf16_len(s)}, 1}}"] = p
+                s += OBJ
+            else:
+                s += str(p)
+        return {"Value": {"string": s, "attachmentsByRange": att}, "WFSerializationType": "WFTextTokenString"}
+
+    @staticmethod
+    def att(ref: dict) -> dict:
+        return {"Value": ref, "WFSerializationType": "WFTextTokenAttachment"}
+
+    # -------------------------------------------------- basics
+    def add(self, ident: str, params: dict | None = None, out: str | None = None) -> dict:
+        u = self._uuid()
+        p = dict(params or {})
+        p["UUID"] = u
+        if not ident.startswith("AsheKube"):
+            ident = "is.workflow.actions." + ident
+        self.actions.append({"WFWorkflowActionIdentifier": ident, "WFWorkflowActionParameters": p})
+        return {"Type": "ActionOutput", "OutputUUID": u, "OutputName": out or "Output"}
+
+    def comment(self, text: str):
+        self.add("comment", {"WFCommentActionText": text})
+
+    def text(self, *parts) -> dict:
+        return self.add("gettext", {"WFTextActionText": self.tok(*parts)}, "Text")
+
+    def setvar(self, name: str, ref: dict):
+        self.defined.add(name)
+        self.add("setvariable", {"WFVariableName": name, "WFInput": self.att(ref)})
+
+    def settext(self, name: str, *parts):
+        self.setvar(name, self.text(*parts))
+
+    # -------------------------------------------------- control flow
+    def if_(self, ref: dict, cond: int, string: str | None = None):
+        g = self._uuid()
+        self.stack.append(("if", g))
+        p = {"GroupingIdentifier": g, "WFControlFlowMode": 0, "WFCondition": cond,
+             "WFInput": {"Type": "Variable", "Variable": self.att(ref)}}
+        if string is not None:
+            p["WFConditionalActionString"] = string
+        self.add("conditional", p)
+
+    def else_(self):
+        kind, g = self.stack[-1]
+        assert kind == "if"
+        self.add("conditional", {"GroupingIdentifier": g, "WFControlFlowMode": 1})
+
+    def end_if(self):
+        kind, g = self.stack.pop()
+        assert kind == "if"
+        self.add("conditional", {"GroupingIdentifier": g, "WFControlFlowMode": 2})
+
+    def menu(self, prompt, items: list[str]):
+        g = self._uuid()
+        self.stack.append(("menu", g))
+        pr = self.tok(*prompt) if isinstance(prompt, (list, tuple)) else prompt
+        self.add("choosefrommenu", {"GroupingIdentifier": g, "WFControlFlowMode": 0,
+                                    "WFMenuItems": items, "WFMenuPrompt": pr})
+
+    def case(self, title: str):
+        kind, g = self.stack[-1]
+        assert kind == "menu"
+        self.add("choosefrommenu", {"GroupingIdentifier": g, "WFControlFlowMode": 1, "WFMenuItemTitle": title})
+
+    def end_menu(self):
+        kind, g = self.stack.pop()
+        assert kind == "menu"
+        self.add("choosefrommenu", {"GroupingIdentifier": g, "WFControlFlowMode": 2})
+
+    def repeat_each(self, ref: dict):
+        g = self._uuid()
+        self.stack.append(("repeat", g))
+        self.add("repeat.each", {"GroupingIdentifier": g, "WFControlFlowMode": 0, "WFInput": self.att(ref)})
+
+    def end_repeat(self):
+        kind, g = self.stack.pop()
+        assert kind == "repeat"
+        self.add("repeat.each", {"GroupingIdentifier": g, "WFControlFlowMode": 2})
+
+    # -------------------------------------------------- actions
+    def ashell(self, command: dict | str, window: str = "open") -> dict:
+        cmd = command if isinstance(command, dict) else self.tok(command)
+        return self.add(EXEC, {"command": cmd, "openWindow": window, "keepGoing": False,
+                               "ShowWhenRun": False}, "output")
+
+    def alert(self, title, message):
+        self.add("alert", {"WFAlertActionTitle": self.tok(*title) if isinstance(title, tuple) else title,
+                           "WFAlertActionMessage": self.tok(*message) if isinstance(message, tuple) else self.tok(message),
+                           "WFAlertActionCancelButtonShown": False})
+
+    def ask(self, prompt: str, default: str = "") -> dict:
+        return self.add("ask", {"WFAskActionPrompt": prompt, "WFAskActionDefaultAnswer": default,
+                                "WFInputType": "Text"}, "Provided Input")
+
+    def exit(self):
+        self.add("exit")
+
+
+INSTALLED = "$HOME/Documents/tapsave/tapsave.py"
+
+
+def pick_media(b: "Builder", what: str) -> None:
+    """Variable "media": the shared files, or let the user pick from Photos (when a URL or nothing was shared)."""
+    def select():
+        b.setvar("media", b.add("selectphoto", {"WFSelectMultiplePhotos": True}, "Photos"))
+    b.if_(as_text(INPUT), NO_VALUE)
+    select()
+    b.else_()
+    b.if_(var("inputText"), CONTAINS, "://")
+    select()
+    b.else_()
+    b.setvar("media", INPUT)
+    b.end_if()
+    b.end_if()
+    b.comment(f"media = the {what} to process")
+
+
+def decode_result(b: "Builder", ref: dict, name: str) -> None:
+    """tapsave-result:<base64url JSON> text -> dictionary variable `name`."""
+    r = b.add("text.replace", {"WFInput": b.tok(as_text(ref)), "WFReplaceTextRegularExpression": True,
+                               "WFReplaceTextFind": r"^[\s\S]*?tapsave-result:|\s+$", "WFReplaceTextReplace": ""},
+              "Updated Text")
+    r = b.add("text.replace", {"WFInput": b.tok(r), "WFReplaceTextFind": "-", "WFReplaceTextReplace": "+"},
+              "Updated Text")
+    r = b.add("text.replace", {"WFInput": b.tok(r), "WFReplaceTextFind": "_", "WFReplaceTextReplace": "/"},
+              "Updated Text")
+    r = b.add("base64encode", {"WFEncodeMode": "Decode", "WFInput": b.att(r)}, "Base64 Encoded")
+    b.setvar(name, b.add("detect.dictionary", {"WFInput": b.att(r)}, "Dictionary"))
+
+
+def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
+    b.comment("MAIN MENU")
+    b.menu(name, ["🎬 Save video", "🎚 Video (quality & options)", "🎵 Save audio",
+                       "📱 Social (TikTok, Instagram, X)", "📃 Playlist", "📺 Subscriptions",
+                       "🖼 Save thumbnail", "🎞 Convert my videos", "🛡 Share photos without location",
+                       "🔗 Link tools", "⚙️ More"])
+
+    b.case("🎬 Save video")
+    b.settext("args", "video")
+
+    b.case("🎚 Video (quality & options)")
+    qualities = [("2160p (4K)", "2160"), ("1440p", "1440"), ("1080p", "1080"), ("720p", "720"),
+                 ("480p", "480"), ("360p", "360"), ("Best (may not play in Photos)", "best --any-codec")]
+    b.menu("Quality (the closest one is chosen)", [q for q, _ in qualities])
+    for label, q in qualities:
+        b.case(label)
+        b.settext("q", f"-q {q}")
+    b.end_menu()
+    b.menu("Frame rate", ["No preference", "Prefer 60fps", "30fps or lower"])
+    b.case("No preference")
+    b.settext("fps", "")
+    b.case("Prefer 60fps")
+    b.settext("fps", " --fps 60")
+    b.case("30fps or lower")
+    b.settext("fps", " --fps 30")
+    b.end_menu()
+    b.menu("Options", ["Save as is", "Clip a section", "Remove sponsor segments", "Embed subtitles"])
+    b.case("Save as is")
+    b.settext("opt", "")
+    b.case("Clip a section")
+    sec = b.ask("Section to keep (e.g. 1:00-2:30; separate several with commas; no spaces)", "0:00-1:00")
+    b.settext("opt", " --section ", sec)
+    b.case("Remove sponsor segments")
+    b.settext("opt", " --sponsorblock")
+    b.case("Embed subtitles")
+    b.settext("opt", " --subs")
+    b.end_menu()
+    b.settext("args", "video ", var("q"), var("fps"), var("opt"))
+
+    b.case("🎵 Save audio")
+    b.menu("Audio format", ["m4a (recommended)", "mp3", "Original format", "Clip a section (m4a)"])
+    b.case("m4a (recommended)")
+    b.settext("args", "audio -a m4a")
+    b.case("mp3")
+    b.settext("args", "audio -a mp3")
+    b.case("Original format")
+    b.settext("args", "audio -a best")
+    b.case("Clip a section (m4a)")
+    sec = b.ask("Section to keep (e.g. 1:00-2:30)", "0:00-1:00")
+    b.settext("args", "audio -a m4a --section ", sec)
+    b.end_menu()
+
+    b.case("📱 Social (TikTok, Instagram, X)")
+    b.settext("args", "auto")
+
+    b.case("📃 Playlist")
+    b.menu("Save the playlist as", ["Video", "Audio (m4a)", "Audio (mp3)", "Video, choose a range"])
+    b.case("Video")
+    b.settext("args", "video --playlist")
+    b.case("Audio (m4a)")
+    b.settext("args", "audio --playlist")
+    b.case("Audio (mp3)")
+    b.settext("args", "audio --playlist -a mp3")
+    b.case("Video, choose a range")
+    rng = b.ask("Range (e.g. 1-10,15; no spaces)", "1-10")
+    b.settext("args", "video --playlist --items ", rng)
+    b.end_menu()
+
+    b.case("📺 Subscriptions")
+    b.menu("Subscriptions (new uploads are saved automatically)",
+           ["🔄 Sync now", "➕ Subscribe to the shared channel (video)",
+            "🎧 Subscribe to the shared channel (audio)", "📋 List", "➖ Unsubscribe"])
+    b.case("🔄 Sync now")
+    b.settext("args", "sync")
+    b.case("➕ Subscribe to the shared channel (video)")
+    b.settext("args", "sub add")
+    b.case("🎧 Subscribe to the shared channel (audio)")
+    b.settext("args", "sub add --audio-only")
+    b.case("📋 List")
+    b.settext("args", "sub list")
+    b.case("➖ Unsubscribe")
+    num = b.ask("Number to remove (see the list)", "1")
+    b.settext("args", "sub remove ", num)
+    b.end_menu()
+
+    b.case("🖼 Save thumbnail")
+    b.settext("args", "thumb")
+
+    b.case("🎞 Convert my videos")
+    ops = [("📉 Compress to 25 MB (LINE, Discord, mail)", "compress --target-mb 25"),
+           ("📉 Compress to 10 MB", "compress --target-mb 10"),
+           ("🎞 Make a GIF", None),
+           ("✂️ Trim (no quality loss)", None),
+           ("🎵 Extract audio (m4a)", "audio -a m4a"),
+           ("🎵 Extract audio (mp3)", "audio -a mp3"),
+           ("🔄 Convert to H.264 (plays everywhere)", "h264"),
+           ("🛡 Remove location from videos", "strip")]
+    b.menu("Convert videos from Photos / Files", [n for n, _ in ops])
+    for n, op in ops:
+        b.case(n)
+        if n.startswith("🎞"):
+            sec = b.ask("Part to turn into a GIF (short is better, e.g. 0:05-0:12)", "0:00-0:08")
+            b.settext("op", "gif --section ", sec)
+        elif n.startswith("✂️"):
+            sec = b.ask("Part to keep (e.g. 0:10-1:30)", "0:00-0:30")
+            b.settext("op", "trim --section ", sec)
+        else:
+            b.settext("op", op)
+    b.end_menu()
+    pick_media(b, "videos")
+    b.comment("Put File copies the files into a-Shell's shared folder ($SHORTCUTS), where tapsave picks them up")
+    b.add(PUTFILE, {"file": b.att(var("media")), "overwrite": True, "ShowWhenRun": False})
+    b.settext("args", "convert ", var("op"), " --inbox")
+
+    b.case("🛡 Share photos without location")
+    b.comment("Done by Shortcuts itself: converting without metadata drops GPS location, camera details etc.")
+    pick_media(b, "photos")
+    clean = b.add("image.convert", {"WFInput": b.att(var("media")), "WFImageFormat": "JPEG",
+                                    "WFImagePreserveMetadata": False, "WFImageCompressionQuality": 0.9},
+                  "Converted Image")
+    b.setvar("cleanPhotos", clean)
+    b.menu("Location and camera data removed", ["Share", "Save copies to Photos"])
+    b.case("Share")
+    b.add("share", {"WFInput": b.att(var("cleanPhotos"))})
+    b.case("Save copies to Photos")
+    b.add("savetocameraroll", {"WFInput": b.att(var("cleanPhotos"))})
+    b.end_menu()
+    b.exit()
+
+    b.case("🔗 Link tools")
+    b.menu("Link tools", ["✂️ Shorten URL", "🧹 Remove tracking", "🔍 Expand short link", "🔳 QR code",
+                          "🔳 Shorten + QR code"])
+    for n, a, quick in [("✂️ Shorten URL", "short", "1"), ("🧹 Remove tracking", "clean", "1"),
+                        ("🔍 Expand short link", "expand", "1"), ("🔳 QR code", "qr", "0"),
+                        ("🔳 Shorten + QR code", "qr --short", "0")]:
+        b.case(n)
+        b.settext("args", a)
+        b.settext("quick", quick)
+    b.end_menu()
+    b.if_(var("quick"), IS, "1")
+    # Quick path: run inside the a-Shell extension (no app switch) and read the result from its output
+    b.setvar("b64", b.add("base64encode", {"WFEncodeMode": "Encode", "WFBase64LineBreakMode": "None",
+                                           "WFInput": b.att(var("inputText"))}, "Base64 Encoded"))
+    out = b.ashell(b.tok(tapsave_rel, " ", var("args"), " --emit --no-update --b64 ", var("b64")), "close")
+    b.if_(as_text(out), CONTAINS, "tapsave-result:")
+    decode_result(b, out, "lres")
+    b.if_(as_text(key(var("lres"), "clipboard")), HAS_VALUE)
+    b.add("setclipboard", {"WFInput": b.att(as_text(key(var("lres"), "clipboard")))})
+    b.end_if()
+    b.alert((key(var("lres"), "title"),), (key(var("lres"), "message"),))
+    b.exit()
+    b.end_if()
+    b.end_if()
+    # Otherwise (QR codes, or the extension failed) run it in the a-Shell app like the other commands
+
+    b.case("⚙️ More")
+    b.menu("More", ["🔍 Video info", "🖼 Save as images (gallery-dl)", "🔁 Try another engine",
+                    "↻ Resume last download", "⬆️ Update", "🕘 History", "🩺 Diagnostics",
+                    "🔑 Log in (Safari cookies)", "🧽 Delete temporary files", "🛠 Run setup again"])
+    b.case("🔍 Video info")
+    b.settext("args", "info")
+    b.case("🖼 Save as images (gallery-dl)")
+    b.settext("args", "gallery")
+    b.case("🔁 Try another engine")
+    engines = [("pytubefix: video (YouTube)", "video --engine pytubefix"),
+               ("pytubefix: audio (YouTube)", "audio -a m4a --engine pytubefix"),
+               ("instaloader (Instagram)", "auto --engine instaloader"),
+               ("tikwm (TikTok)", "auto --engine tikwm"),
+               ("tikwm: music only (TikTok)", "audio -a best --engine tikwm"),
+               ("Direct link (.mp4 / .m3u8 / .mp3)", "video --engine direct"),
+               ("cobalt: video", "video --engine cobalt"),
+               ("cobalt: audio", "audio -a m4a --engine cobalt")]
+    b.menu("Use when yt-dlp cannot save it", [n for n, _ in engines] + ["Set the cobalt server"])
+    for n, a in engines:
+        b.case(n)
+        b.settext("args", a)
+    b.case("Set the cobalt server")
+    cob = b.ask("cobalt API URL (your own server etc.; the official api.cobalt.tools does not work)", "https://")
+    b.settext("args", "config alt.cobalt_url ", cob)
+    b.end_menu()
+    b.case("↻ Resume last download")
+    b.settext("args", "resume")
+    b.case("⬆️ Update")
+    b.settext("args", "update")
+    b.case("🕘 History")
+    b.settext("args", "history -n 15")
+    b.case("🩺 Diagnostics")
+    b.settext("args", "doctor")
+    b.case("🔑 Log in (Safari cookies)")
+    logins = [("Instagram", LOGIN_URLS["instagram"]), ("TikTok", LOGIN_URLS["tiktok"]),
+              ("X (Twitter)", LOGIN_URLS["x"]), ("YouTube", LOGIN_URLS["youtube"]),
+              ("Facebook", LOGIN_URLS["facebook"])]
+    b.menu("Site to log in to (afterwards swipe from the left edge back to a-Shell and run the shortcut again)",
+           [n for n, _ in logins] + ["Other (enter a URL)"])
+    for n, u in logins:
+        b.case(n)
+        b.settext("loginURL", u)
+    b.case("Other (enter a URL)")
+    b.setvar("loginURL", b.ask("URL of the site to log in to", "https://"))
+    b.end_menu()
+    b.add("openapp", {"WFAppIdentifier": ASHELL["BundleIdentifier"], "WFSelectedApp": ASHELL})
+    b.add("delay", {"WFDelayTime": 1})
+    b.ashell(b.tok("internalbrowser ", var("loginURL")), "open")
+    b.exit()
+    b.case("🧽 Delete temporary files")
+    b.settext("args", "cleanup")
+    b.case("🛠 Run setup again")
+    b.settext("args", "setup")
+    b.end_menu()
+    b.end_menu()
+
+
+def build(name: str, repo: str, branch: str, version: str) -> dict:
+    b = Builder()
+    # the copy in $SHORTCUTS, which the a-Shell extension can see (used for quick link tools)
+    tapsave_rel = "python3 tapsave/tapsave.py"
+
+    b.comment(f"{name} {version}\nShortcut for Tapsave (https://github.com/{repo}).\n"
+              f"Keep the name \"{name}\": a-Shell calls this shortcut back by name.")
+    b.settext("scVersion", version)
+    b.settext("scName", name)
+
+    # ---------------- input (share sheet or clipboard)
+    b.if_(as_text(INPUT), HAS_VALUE)
+    b.setvar("inputText", as_text(INPUT))
+    b.else_()
+    b.setvar("inputText", as_text(CLIPBOARD))
+    b.end_if()
+
+    # ---------------- result from a-Shell
+    b.comment("RESULT HANDLER: a-Shell calls back with tapsave-result:<base64url JSON>")
+    b.if_(var("inputText"), CONTAINS, "tapsave-result:")
+    r = b.add("text.replace", {"WFInput": b.tok(var("inputText")), "WFReplaceTextRegularExpression": True,
+                               "WFReplaceTextFind": r"^[\s\S]*?tapsave-result:|\s+$", "WFReplaceTextReplace": ""},
+              "Updated Text")
+    r = b.add("text.replace", {"WFInput": b.tok(r), "WFReplaceTextFind": "-", "WFReplaceTextReplace": "+"},
+              "Updated Text")
+    r = b.add("text.replace", {"WFInput": b.tok(r), "WFReplaceTextFind": "_", "WFReplaceTextReplace": "/"},
+              "Updated Text")
+    r = b.add("base64encode", {"WFEncodeMode": "Decode", "WFInput": b.att(r)}, "Base64 Encoded")
+    r = b.add("detect.dictionary", {"WFInput": b.att(r)}, "Dictionary")
+    b.setvar("res", r)
+    res = var("res")
+
+    b.if_(as_text(key(res, "status")), IS, "error")
+    b.alert(("Error: ", key(res, "title")), (key(res, "message"),))
+    b.else_()
+    files = b.add("getvalueforkey", {"WFInput": b.att(res), "WFDictionaryKey": "files",
+                                     "WFGetDictionaryValueType": "Value"}, "Dictionary Value")
+    b.repeat_each(files)
+    f = b.add(GETFILE, {"fileName": b.tok(key(REPEAT_ITEM, "path")), "errorIfNotFound": True,
+                        "ShowWhenRun": False}, "File")
+    b.setvar("file", f)
+    b.if_(as_text(key(REPEAT_ITEM, "save")), IS, "photos")
+    b.add("savetocameraroll", {"WFInput": b.att(var("file"))})
+    b.else_()
+    b.if_(as_text(key(REPEAT_ITEM, "save")), IS, "share")
+    b.add("previewdocument", {"WFInput": b.att(var("file"))})
+    b.else_()
+    b.add("documentpicker.save", {"WFInput": b.att(var("file")), "WFAskWhereToSave": True})
+    b.end_if()
+    b.end_if()
+    b.end_repeat()
+    b.if_(as_text(key(res, "clipboard")), HAS_VALUE)
+    b.add("setclipboard", {"WFInput": b.att(as_text(key(res, "clipboard")))})
+    b.end_if()
+    b.if_(as_text(key(res, "status")), IS, "info")
+    b.alert((key(res, "title"),), (key(res, "message"),))
+    b.else_()
+    b.add("notification", {"WFNotificationActionTitle": name,
+                           "WFNotificationActionBody": b.tok("Saved: ", key(res, "title")),
+                           "WFNotificationActionSound": False})
+    b.if_(as_text(key(res, "message")), HAS_VALUE)
+    b.alert("Note", (key(res, "message"),))
+    b.end_if()
+    b.end_if()
+    b.end_if()
+
+    # updating the shortcut itself
+    upd = key(res, "shortcut_update")
+    b.setvar("scUpdate", upd)
+    b.if_(as_text(key(var("scUpdate"), "url")), HAS_VALUE)
+    b.menu(("Shortcut version ", key(var("scUpdate"), "version"), " is available"), ["Update now", "Later"])
+    b.case("Update now")
+    b.add("openurl", {"WFInput": b.att(key(var("scUpdate"), "url"))})
+    b.case("Later")
+    b.end_menu()
+    b.end_if()
+    b.exit()
+    b.end_if()
+
+    # ---------------- automation: running the shortcut with the text "tapsave-sync" syncs subscriptions
+    b.comment("AUTOMATION: Shortcuts automation -> Run Shortcut \"%s\" with input text tapsave-sync" % name)
+    b.if_(var("inputText"), CONTAINS, "tapsave-sync")
+    b.settext("args", "sync")
+    b.else_()
+    main_menu(b, tapsave_rel, name)
+    b.end_if()
+
+    # ---------------- run (installs Tapsave first if it is missing)
+    b.comment("RUN: the shared text is passed as Base64 (safe from & and ' in URLs). "
+              "If Tapsave is not installed yet, bootstrap.py installs it instead.")
+    enc = b.add("base64encode", {"WFEncodeMode": "Encode", "WFBase64LineBreakMode": "None",
+                                 "WFInput": b.att(var("inputText"))}, "Base64 Encoded")
+    b.setvar("b64", enc)
+    boot = f"https://raw.githubusercontent.com/{repo}/{branch}/bootstrap.py"
+    b.setvar("cmd", b.text(
+        f"dash -c 'if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64 ", var("b64"),
+        " --shortcut ", var("scName"), " --sc-version ", var("scVersion"),
+        f"; else curl -sL {boot} -o $HOME/Documents/boot.py && python3 $HOME/Documents/boot.py {repo} {branch}"
+        " --shortcut ", var("scName"), "; fi'"))
+    b.add("openapp", {"WFAppIdentifier": ASHELL["BundleIdentifier"], "WFSelectedApp": ASHELL})
+    b.add("delay", {"WFDelayTime": 1})
+    b.ashell(b.tok(var("cmd")), "open")
+
+    assert not b.stack, b.stack
+    return {
+        "WFWorkflowActions": b.actions,
+        "WFWorkflowClientVersion": "2607.0.2",
+        "WFWorkflowMinimumClientVersion": 900,
+        "WFWorkflowMinimumClientVersionString": "900",
+        "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4282601983, "WFWorkflowIconGlyphNumber": 61440},
+        "WFWorkflowImportQuestions": [],
+        "WFWorkflowInputContentItemClasses": ["WFURLContentItem", "WFStringContentItem",
+                                              "WFSafariWebPageContentItem", "WFGenericFileContentItem",
+                                              "WFAVAssetContentItem", "WFImageContentItem",
+                                              "WFPhotoMediaContentItem"],
+        "WFWorkflowOutputContentItemClasses": [],
+        "WFWorkflowTypes": ["ActionExtension"],
+        "WFWorkflowHasShortcutInputVariables": True,
+        "WFWorkflowHasOutputFallback": False,
+        "WFQuickActionSurfaces": [],
+    }
+
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+SRC = os.path.join(ROOT, "src")
+
+
+def shortcut_version() -> str:
+    """The shortcut has its own version (shortcut.version in update.json), separate from the program's,
+    so that releasing a new program version does not ask users to reinstall the shortcut."""
+    import json
+    with open(os.path.join(ROOT, "update.json"), encoding="utf-8") as f:
+        return json.load(f)["shortcut"]["version"]
+
+
+def render(wf: dict) -> bytes:
+    return plistlib.dumps(wf, fmt=plistlib.FMT_XML, sort_keys=True)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Generate src/<name>.plist, the shortcut's source")
+    ap.add_argument("--name", default="Tapsave")
+    ap.add_argument("--repo", default=DEFAULT_REPO)
+    ap.add_argument("--branch", default="main")
+    ap.add_argument("--version", default=None, help="shortcut version (default: shortcut.version in update.json)")
+    ap.add_argument("--out", default=SRC, help="output folder (default: src/)")
+    ap.add_argument("--check", action="store_true", help="only check that the file is up to date")
+    a = ap.parse_args(argv)
+    wf = build(a.name, a.repo, a.branch, a.version or shortcut_version())
+    data = render(wf)
+    path = os.path.abspath(os.path.join(a.out, f"{a.name}.plist"))
+    if a.check:
+        try:
+            with open(path, "rb") as f:
+                same = f.read() == data
+        except OSError:
+            same = False
+        print(f"{path}: {'up to date' if same else 'OUT OF DATE, run shortcuts/build_shortcut.py'}")
+        return 0 if same else 1
+    os.makedirs(a.out, exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+    print(f"Wrote {path} ({len(wf['WFWorkflowActions'])} actions)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
