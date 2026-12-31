@@ -18,7 +18,10 @@ The output is deterministic, so changes to the shortcut show up as normal diffs.
 When the input contains `tapsave-result:`, it is a result sent back by a-Shell. The shortcut decodes
 it, gets each file with a-Shell's Get File action, saves it to Photos, Files or the share sheet, and
 stops. When the input is `tapsave-sync`, it syncs the subscriptions without showing the menu. Otherwise
-the menu decides the command.
+it looks at the shared text (YouTube video, YouTube channel or playlist, social media, other link, or
+files) and shows a short menu for it, with All options leading to the full menu. The menus only record
+the chosen item; each item's actions are emitted once, after the menus. `kind_of()` mirrors the rules
+in Python for the tests.
 
 Commands run in the a-Shell app through the Execute Command action, with the shared text passed in
 Base64. If Tapsave is not installed yet, the same command downloads and runs `bootstrap.py` instead.

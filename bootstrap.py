@@ -2,7 +2,7 @@
 """Tapsave first-time installer (for a-Shell; works standalone)
 
 In a-Shell:
-    curl -sL https://raw.githubusercontent.com/9ontheq/tapsave/main/bootstrap.py -o boot.py && python3 boot.py
+    curl -sL https://raw.githubusercontent.com/9ontheq/Tapsave/master/bootstrap.py -o boot.py && python3 boot.py
 
 Arguments:  python3 boot.py [owner/repo] [branch] [--shortcut NAME]
 Downloads the latest tarball from GitHub, extracts it to ~/Documents/tapsave and installs the
@@ -20,8 +20,8 @@ import tarfile
 import tempfile
 import urllib.request
 
-REPO = "9ontheq/tapsave"
-BRANCH = "main"
+REPO = "9ontheq/Tapsave"
+BRANCH = "master"
 
 
 def main(argv):

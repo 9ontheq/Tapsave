@@ -30,7 +30,7 @@ if a.shortcut:
     m["shortcut"]["notes"] = a.shortcut_notes
     # An iCloud link belongs to one version of the shortcut. Until dev/set_icloud_link.py adds the new
     # one, send users to the download URL of the latest release.
-    repo = "9ontheq/tapsave"
+    repo = "9ontheq/Tapsave"
     try:
         import sys
         sys.path.insert(0, ROOT)

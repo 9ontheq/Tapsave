@@ -23,7 +23,7 @@ import sys
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from tapsave import DEFAULT_REPO, __version__  # noqa: E402
+from tapsave import DEFAULT_BRANCH, DEFAULT_REPO, __version__  # noqa: E402
 from tapsave.sites import LOGIN_URLS  # noqa: E402
 
 OBJ = "￼"
@@ -187,7 +187,7 @@ def pick_media(b: "Builder", what: str) -> None:
     b.if_(as_text(INPUT), NO_VALUE)
     select()
     b.else_()
-    b.if_(var("inputText"), CONTAINS, "://")
+    b.if_(var("inputText"), CONTAINS, "http")
     select()
     b.else_()
     b.setvar("media", INPUT)
@@ -209,17 +209,11 @@ def decode_result(b: "Builder", ref: dict, name: str) -> None:
     b.setvar(name, b.add("detect.dictionary", {"WFInput": b.att(r)}, "Dictionary"))
 
 
-def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
-    b.comment("MAIN MENU")
-    b.menu(name, ["🎬 Save video", "🎚 Video (quality & options)", "🎵 Save audio",
-                       "📱 Social (TikTok, Instagram, X)", "📃 Playlist", "📺 Subscriptions",
-                       "🖼 Save thumbnail", "🎞 Convert my videos", "🛡 Share photos without location",
-                       "🔗 Link tools", "⚙️ More"])
-
-    b.case("🎬 Save video")
+def item_save_video(b: "Builder", tapsave_rel: str) -> None:
     b.settext("args", "video")
 
-    b.case("🎚 Video (quality & options)")
+
+def item_video_options(b: "Builder", tapsave_rel: str) -> None:
     qualities = [("2160p (4K)", "2160"), ("1440p", "1440"), ("1080p", "1080"), ("720p", "720"),
                  ("480p", "480"), ("360p", "360"), ("Best (may not play in Photos)", "best --any-codec")]
     b.menu("Quality (the closest one is chosen)", [q for q, _ in qualities])
@@ -248,7 +242,8 @@ def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
     b.end_menu()
     b.settext("args", "video ", var("q"), var("fps"), var("opt"))
 
-    b.case("🎵 Save audio")
+
+def item_save_audio(b: "Builder", tapsave_rel: str) -> None:
     b.menu("Audio format", ["m4a (recommended)", "mp3", "Original format", "Clip a section (m4a)"])
     b.case("m4a (recommended)")
     b.settext("args", "audio -a m4a")
@@ -261,10 +256,12 @@ def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
     b.settext("args", "audio -a m4a --section ", sec)
     b.end_menu()
 
-    b.case("📱 Social (TikTok, Instagram, X)")
+
+def item_social(b: "Builder", tapsave_rel: str) -> None:
     b.settext("args", "auto")
 
-    b.case("📃 Playlist")
+
+def item_playlist(b: "Builder", tapsave_rel: str) -> None:
     b.menu("Save the playlist as", ["Video", "Audio (m4a)", "Audio (mp3)", "Video, choose a range"])
     b.case("Video")
     b.settext("args", "video --playlist")
@@ -277,7 +274,8 @@ def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
     b.settext("args", "video --playlist --items ", rng)
     b.end_menu()
 
-    b.case("📺 Subscriptions")
+
+def item_subscriptions(b: "Builder", tapsave_rel: str) -> None:
     b.menu("Subscriptions (new uploads are saved automatically)",
            ["🔄 Sync now", "➕ Subscribe to the shared channel (video)",
             "🎧 Subscribe to the shared channel (audio)", "📋 List", "➖ Unsubscribe"])
@@ -294,10 +292,12 @@ def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
     b.settext("args", "sub remove ", num)
     b.end_menu()
 
-    b.case("🖼 Save thumbnail")
+
+def item_thumbnail(b: "Builder", tapsave_rel: str) -> None:
     b.settext("args", "thumb")
 
-    b.case("🎞 Convert my videos")
+
+def item_convert(b: "Builder", tapsave_rel: str) -> None:
     ops = [("📉 Compress to 25 MB (LINE, Discord, mail)", "compress --target-mb 25"),
            ("📉 Compress to 10 MB", "compress --target-mb 10"),
            ("🎞 Make a GIF", None),
@@ -323,7 +323,8 @@ def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
     b.add(PUTFILE, {"file": b.att(var("media")), "overwrite": True, "ShowWhenRun": False})
     b.settext("args", "convert ", var("op"), " --inbox")
 
-    b.case("🛡 Share photos without location")
+
+def item_clean_photos(b: "Builder", tapsave_rel: str) -> None:
     b.comment("Done by Shortcuts itself: converting without metadata drops GPS location, camera details etc.")
     pick_media(b, "photos")
     clean = b.add("image.convert", {"WFInput": b.att(var("media")), "WFImageFormat": "JPEG",
@@ -338,7 +339,8 @@ def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
     b.end_menu()
     b.exit()
 
-    b.case("🔗 Link tools")
+
+def item_link_tools(b: "Builder", tapsave_rel: str) -> None:
     b.menu("Link tools", ["✂️ Shorten URL", "🧹 Remove tracking", "🔍 Expand short link", "🔳 QR code",
                           "🔳 Shorten + QR code"])
     for n, a, quick in [("✂️ Shorten URL", "short", "1"), ("🧹 Remove tracking", "clean", "1"),
@@ -364,7 +366,8 @@ def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
     b.end_if()
     # Otherwise (QR codes, or the extension failed) run it in the a-Shell app like the other commands
 
-    b.case("⚙️ More")
+
+def item_more(b: "Builder", tapsave_rel: str) -> None:
     b.menu("More", ["🔍 Video info", "🖼 Save as images (gallery-dl)", "🔁 Try another engine",
                     "↻ Resume last download", "⬆️ Update", "🕘 History", "🩺 Diagnostics",
                     "🔑 Log in (Safari cookies)", "🧽 Delete temporary files", "🛠 Run setup again"])
@@ -418,7 +421,136 @@ def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
     b.case("🛠 Run setup again")
     b.settext("args", "setup")
     b.end_menu()
+
+ITEMS = {
+    "🎬 Save video": item_save_video,
+    "🎚 Video (quality & options)": item_video_options,
+    "🎵 Save audio": item_save_audio,
+    "📱 Social (TikTok, Instagram, X)": item_social,
+    "📃 Playlist": item_playlist,
+    "📺 Subscriptions": item_subscriptions,
+    "🖼 Save thumbnail": item_thumbnail,
+    "🎞 Convert my videos": item_convert,
+    "🛡 Share photos without location": item_clean_photos,
+    "🔗 Link tools": item_link_tools,
+    "⚙️ More": item_more,
+}
+
+
+def show_menu(b: "Builder", title, labels: list[str], tapsave_rel: str, extra: dict | None = None) -> None:
+    """A menu that only records the choice in the variable "pick" (or runs a small function from `extra`).
+
+    The items' actions are emitted once, by dispatch(), so several menus can offer the same item
+    without copying its actions."""
+    b.menu(title, labels)
+    for label in labels:
+        b.case(label)
+        fn = (extra or {}).get(label)
+        if fn:
+            fn(b, tapsave_rel)
+        else:
+            b.settext("pick", label)
     b.end_menu()
+
+
+def dispatch(b: "Builder", tapsave_rel: str) -> None:
+    b.comment("Run the chosen item")
+    for label, fn in ITEMS.items():
+        b.if_(var("pick"), IS, label)
+        fn(b, tapsave_rel)
+        b.end_if()
+
+
+FULL_MENU = list(ITEMS)
+
+
+def main_menu(b: "Builder", tapsave_rel: str, name: str = "Tapsave") -> None:
+    b.comment("MAIN MENU (everything)")
+    show_menu(b, name, FULL_MENU, tapsave_rel)
+
+
+def _set(value: str, name: str):
+    return lambda b, tapsave_rel: b.settext(name, value)
+
+
+ALL = "☰ All options"
+# Short menus for what was shared. Each entry: (kind, title, items); ALL opens the full menu.
+CONTEXT_MENUS = [
+    ("youtube", "YouTube", ["🎬 Save video", "🎵 Save audio", "🖼 Save thumbnail", "🎚 Video (quality & options)",
+                            "🔗 Link tools", ALL]),
+    ("ytlist", "YouTube channel / playlist", ["📃 Playlist", "➕ Subscribe (video)", "🎧 Subscribe (audio)",
+                                              "🎬 Save only this video", "🔗 Link tools", ALL]),
+    ("social", "Social media post", ["📱 Social (TikTok, Instagram, X)", "🎵 Save audio", "🖼 Save thumbnail", "🔗 Link tools", ALL]),
+    ("web", "Web page", ["🎬 Save video", "🎵 Save audio", "🖼 Save images", "🖼 Save thumbnail", "🔗 Link tools", ALL]),
+    ("files", "Shared files", ["🎞 Convert my videos", "🛡 Share photos without location", ALL]),
+]
+CONTEXT_EXTRA = {
+    ALL: _set("1", "showFull"),
+    "➕ Subscribe (video)": _set("sub add", "args"),
+    "🎧 Subscribe (audio)": _set("sub add --audio-only", "args"),
+    "🎬 Save only this video": _set("video", "args"),
+    "🖼 Save images": _set("gallery", "args"),
+}
+# Substrings of the shared text that decide the kind; later rules win
+KIND_RULES = [
+    ("youtu", "youtube"),
+    ("list=", "ytlist"), ("/@", "ytlist"), ("/channel/", "ytlist"), ("/playlist", "ytlist"), ("/c/", "ytlist"),
+    ("tiktok.com", "social"), ("instagram.com", "social"), ("/x.com/", "social"), ("twitter.com", "social"),
+    ("facebook.com", "social"), ("fb.watch", "social"), ("reddit.com", "social"), ("pinterest.", "social"),
+    ("pin.it", "social"), ("bsky.app", "social"), ("threads.net", "social"),
+]
+
+
+def kind_of(text: str, has_input: bool) -> str:
+    """What context_menu() decides, in Python (used by the tests; keep in sync with context_menu)."""
+    low = text.lower()  # Shortcuts' "contains" ignores case
+    if "http" not in low:
+        return "files" if has_input else "none"
+    kind = "web"
+    for needle, k in KIND_RULES:
+        if k == "ytlist":
+            if kind == "youtube" and needle in low:
+                kind = k
+        elif needle in low:
+            kind = k
+    return kind
+
+
+def context_menu(b: "Builder", tapsave_rel: str, name: str) -> None:
+    """Show a short menu that fits the shared link or files, then the full menu if asked for."""
+    b.comment("CONTEXT MENU: pick a short menu from what was shared")
+    b.settext("kind", "none")
+    b.settext("showFull", "0")
+    b.settext("pick", "")
+    b.if_(var("inputText"), CONTAINS, "http")
+    b.settext("kind", "web")
+    for needle, kind in KIND_RULES:
+        if kind == "ytlist":  # only YouTube links can be channels or playlists here
+            b.if_(var("kind"), IS, "youtube")
+            b.if_(var("inputText"), CONTAINS, needle)
+            b.settext("kind", kind)
+            b.end_if()
+            b.end_if()
+        else:
+            b.if_(var("inputText"), CONTAINS, needle)
+            b.settext("kind", kind)
+            b.end_if()
+    b.else_()
+    b.if_(as_text(INPUT), HAS_VALUE)
+    b.settext("kind", "files")
+    b.end_if()
+    b.end_if()
+    for kind, title, items in CONTEXT_MENUS:
+        b.if_(var("kind"), IS, kind)
+        show_menu(b, title, items, tapsave_rel, CONTEXT_EXTRA)
+        b.end_if()
+    b.if_(var("kind"), IS, "none")
+    b.settext("showFull", "1")
+    b.end_if()
+    b.if_(var("showFull"), IS, "1")
+    main_menu(b, tapsave_rel, name)
+    b.end_if()
+    dispatch(b, tapsave_rel)
 
 
 def build(name: str, repo: str, branch: str, version: str) -> dict:
@@ -505,7 +637,7 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     b.if_(var("inputText"), CONTAINS, "tapsave-sync")
     b.settext("args", "sync")
     b.else_()
-    main_menu(b, tapsave_rel, name)
+    context_menu(b, tapsave_rel, name)
     b.end_if()
 
     # ---------------- run (installs Tapsave first if it is missing)
@@ -518,8 +650,10 @@ def build(name: str, repo: str, branch: str, version: str) -> dict:
     b.setvar("cmd", b.text(
         f"dash -c 'if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64 ", var("b64"),
         " --shortcut ", var("scName"), " --sc-version ", var("scVersion"),
-        f"; else curl -sL {boot} -o $HOME/Documents/boot.py && python3 $HOME/Documents/boot.py {repo} {branch}"
-        " --shortcut ", var("scName"), "; fi'"))
+        f"; elif curl -fsSL {boot} -o $HOME/Documents/boot.py; then python3 $HOME/Documents/boot.py {repo} {branch}"
+        " --shortcut ", var("scName"),
+        f"; else echo; echo Could not download Tapsave from https://github.com/{repo} ."
+        " Check the connection, and that the repository exists and is public.; fi'"))
     b.add("openapp", {"WFAppIdentifier": ASHELL["BundleIdentifier"], "WFSelectedApp": ASHELL})
     b.add("delay", {"WFDelayTime": 1})
     b.ashell(b.tok(var("cmd")), "open")
@@ -564,7 +698,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Generate src/<name>.plist, the shortcut's source")
     ap.add_argument("--name", default="Tapsave")
     ap.add_argument("--repo", default=DEFAULT_REPO)
-    ap.add_argument("--branch", default="main")
+    ap.add_argument("--branch", default=DEFAULT_BRANCH)
     ap.add_argument("--version", default=None, help="shortcut version (default: shortcut.version in update.json)")
     ap.add_argument("--out", default=SRC, help="output folder (default: src/)")
     ap.add_argument("--check", action="store_true", help="only check that the file is up to date")

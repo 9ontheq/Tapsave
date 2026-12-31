@@ -5,8 +5,8 @@ import os
 INSTALL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Where auto-updates come from (can be overridden with update.repo in config.json)
-DEFAULT_REPO = "9ontheq/tapsave"
-DEFAULT_BRANCH = "main"
+DEFAULT_REPO = "9ontheq/Tapsave"
+DEFAULT_BRANCH = "master"
 
 
 def _read_version() -> str:

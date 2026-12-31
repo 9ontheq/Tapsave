@@ -3,7 +3,7 @@
   "notes": "Single shortcut, auto-update, images (gallery-dl), section clipping, SponsorBlock, history, resume, per-post routing for TikTok/Instagram/X, alternative engines (pytubefix, tikwm, instaloader, cobalt, direct ffmpeg), link tools (shorten / expand / remove tracking / QR), subscriptions with automatic sync, converting videos on the iPhone (compress / GIF / trim / audio / H.264 / remove location), photos without location, thumbnails",
   "shortcut": {
     "version": "2.0.0",
-    "url": "https://github.com/9ontheq/tapsave/releases/latest/download/Tapsave.shortcut",
+    "url": "https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave.shortcut",
     "notes": ""
   }
 }

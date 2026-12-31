@@ -94,7 +94,7 @@ class BuildTest(unittest.TestCase):
         run = [t for t in texts if t.startswith("dash -c 'if [ -f $HOME/Documents/tapsave/tapsave.py ]")]
         self.assertEqual(len(run), 1)
         for flag in ("then python3 $HOME/Documents/tapsave/tapsave.py", "--b64", "--shortcut", "--sc-version",
-                     "else curl -sL", "/tapsave/main/bootstrap.py", "fi'"):
+                     "elif curl -fsSL", "/tapsave/main/bootstrap.py", "Could not download Tapsave", "fi'"):
             self.assertIn(flag, run[0])
 
     def test_cli_accepts_menu_args(self):
@@ -127,6 +127,37 @@ class BuildTest(unittest.TestCase):
             self.assertIn(i, ids)
         conv = [a for a in self.acts if a["WFWorkflowActionIdentifier"].endswith("image.convert")][0]
         self.assertFalse(conv["WFWorkflowActionParameters"]["WFImagePreserveMetadata"])
+
+    def test_context_kinds(self):
+        cases = {
+            "https://youtu.be/jNQXAC9IVRw?si=x": "youtube",
+            "Me at the zoo https://www.youtube.com/watch?v=jNQXAC9IVRw": "youtube",
+            "https://www.youtube.com/watch?v=a&list=PL1": "ytlist",
+            "https://www.youtube.com/@jawed": "ytlist",
+            "https://music.youtube.com/playlist?list=OL1": "ytlist",
+            "https://www.tiktok.com/@a/video/1": "social",  # "/@" only means a channel on YouTube
+            "https://www.instagram.com/reel/C1/": "social",
+            "https://x.com/u/status/1": "social",
+            "https://www.netflix.com/title/1": "web",
+            "https://example.com/v.mp4": "web",
+            "IMG_0001.MOV": "files",
+        }
+        for text, kind in cases.items():
+            self.assertEqual(bs.kind_of(text, has_input=True), kind, text)
+        self.assertEqual(bs.kind_of("", has_input=False), "none")
+
+    def test_context_menu_items_exist(self):
+        for kind, title, items in bs.CONTEXT_MENUS:
+            for item in items:
+                self.assertTrue(item in bs.ITEMS or item in bs.CONTEXT_EXTRA, item)
+        self.assertEqual({k for k, _, _ in bs.CONTEXT_MENUS} | {"none"},
+                         {"youtube", "ytlist", "social", "web", "files", "none"})
+
+    def test_items_emitted_once(self):
+        # every item's actions appear once (menus only set "pick"), so the shortcut stays small
+        convert = [a for a in self.acts if a["WFWorkflowActionIdentifier"] == bs.PUTFILE]
+        self.assertEqual(len(convert), 1)
+        self.assertLess(len(self.acts), 700)
 
     def test_automation_entry(self):
         conds = [a["WFWorkflowActionParameters"].get("WFConditionalActionString") for a in self.acts

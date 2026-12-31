@@ -78,9 +78,9 @@ ffmpeg is the one bundled with a-Shell.
 ### Shortcut
 
 On the iPhone or iPad, open
-<https://github.com/9ontheq/tapsave/releases/latest/download/Tapsave.shortcut>
-(or the short link <https://is.gd/xE4qF7>), then open the downloaded file in the Shortcuts app.
-Both links always point to the newest [release](https://github.com/9ontheq/tapsave/releases/latest),
+<https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave.shortcut>
+(or the short link <https://is.gd/V1hBQm>), then open the downloaded file in the Shortcuts app.
+Both links always point to the newest [release](https://github.com/9ontheq/Tapsave/releases/latest),
 which also has a QR code of the link. To build the shortcut yourself instead, see
 [Build the shortcut](#build-the-shortcut).
 
@@ -115,12 +115,12 @@ which unpacks the program into `~/Documents/tapsave` and installs the dependenci
 hand, run this in a-Shell:
 
 ```sh
-curl -sL https://raw.githubusercontent.com/9ontheq/tapsave/main/bootstrap.py -o boot.py && python3 boot.py
+curl -sL https://raw.githubusercontent.com/9ontheq/Tapsave/master/bootstrap.py -o boot.py && python3 boot.py
 ```
 
 ### Updating
 
-Updates are automatic. At the start of each download, Tapsave reads `update.json` from the `main` branch
+Updates are automatic. At the start of each download, Tapsave reads `update.json` from the `master` branch
 at most once every 24 hours. When the version there is newer, it downloads the repository tarball and
 replaces `~/Documents/tapsave`, keeping the previous version in `~/Documents/tapsave.bak`. The new version
 is used from the next run.
@@ -135,7 +135,19 @@ When `update.json` lists a newer shortcut version, the shortcut offers to downlo
 
 ## Usage
 
-Share a link (or copy it and run the shortcut), then choose an item from the menu:
+Share a link (or copy it and run the shortcut). The shortcut first shows a short menu that fits what
+was shared:
+
+| Shared | Menu |
+| --- | --- |
+| YouTube video | Save video, Save audio, Save thumbnail, Video (quality & options), Link tools |
+| YouTube channel or playlist | Playlist, Subscribe (video), Subscribe (audio), Save only this video, Link tools |
+| TikTok, Instagram, X, Facebook, Reddit, Pinterest, Bluesky, Threads | Social, Save audio, Save thumbnail, Link tools |
+| Any other link | Save video, Save audio, Save images, Save thumbnail, Link tools |
+| Videos or photos | Convert my videos, Share photos without location |
+
+Each short menu ends with All options, which opens the full menu. Running the shortcut with nothing
+shared and no link in the clipboard opens the full menu directly:
 
 | Menu item | What it does |
 | --- | --- |
@@ -210,7 +222,7 @@ the keys you set override the defaults. Single values can also be set from the c
 | `cookies` | `"auto"` | `auto`, `safari`, `none`, or the path to a cookies.txt file. |
 | `keep_copy` | `false` | Keep a copy of every download in `tapsave-data/library`. |
 | `return_on_error` | `true` | Return to the shortcut on errors. Set to `false` to stay in a-Shell and read the log. |
-| `update.repo`, `update.branch` | `"9ontheq/tapsave"`, `"main"` | Where updates come from. |
+| `update.repo`, `update.branch` | `"9ontheq/Tapsave"`, `"master"` | Where updates come from. |
 | `update.check_hours`, `update.deps_hours` | `24`, `72` | Update intervals (0 to disable). |
 | `update.auto_apply` | `true` | Install new versions automatically. |
 
@@ -381,7 +393,7 @@ commit both files. The tests fail when `src/Tapsave.plist` is out of date.
 python3 shortcuts/build_shortcut.py
 ```
 
-To publish a new version, bump the version, push to `main`, and push a tag:
+To publish a new version, bump the version, push to `master`, and push a tag:
 
 ```sh
 python3 dev/bump_version.py 2.0.1 "Description of the change"   # add --shortcut 2.0.1 if the shortcut changed
@@ -389,7 +401,7 @@ git commit -am "v2.0.1" && git push
 git tag v2.0.1 && git push origin v2.0.1
 ```
 
-Installed copies pick up the new program within 24 hours of the push to `main`. The tag starts the
+Installed copies pick up the new program within 24 hours of the push to `master`. The tag starts the
 `release` workflow, which runs the tests, signs `src/Tapsave.plist` through the signing service, and
 publishes a GitHub release with `Tapsave.shortcut` and the unsigned `Tapsave.plist`.
 
@@ -415,7 +427,7 @@ upload the file with `gh release upload v2.0.1 Tapsave.shortcut --clobber`.
 
 ## Contributing
 
-Questions and bug reports go to [GitHub issues](https://github.com/9ontheq/tapsave/issues). Pull requests
+Questions and bug reports go to [GitHub issues](https://github.com/9ontheq/Tapsave/issues). Pull requests
 are welcome. Please run the tests before opening one.
 
 ## License
