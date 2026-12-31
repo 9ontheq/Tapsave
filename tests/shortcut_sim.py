@@ -234,7 +234,7 @@ class Sim:
             self.events.append(("alert", self.text(v(p["WFAlertActionTitle"])), self.text(v(p["WFAlertActionMessage"]))))
             return None
         if ident == "notification":
-            self.events.append(("notification", self.text(v(p["WFNotificationActionTitle"])),
+            self.events.append(("notification", self.text(v(p.get("WFNotificationActionTitle", ""))),
                                 self.text(v(p["WFNotificationActionBody"]))))
             return None
         if ident == "ask":

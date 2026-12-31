@@ -1,9 +1,9 @@
 {
-  "version": "2.2.1",
-  "notes": "Save X (Twitter) GIFs as animated GIFs; GIFs are never enlarged",
+  "version": "2.2.2",
+  "notes": "The saved notification shows the shortcut name once",
   "shortcut": {
-    "version": "2.2.1",
+    "version": "2.2.2",
     "url": "https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave.shortcut",
-    "notes": "New icon. Save as GIF in the menu for social media posts."
+    "notes": "The saved notification no longer shows the shortcut name twice."
   }
 }

@@ -783,7 +783,8 @@ def handle_result(b: "Builder", src: dict, name: str) -> None:
     b.if_(as_text(key(res, "status")), IS, "info")
     b.alert((key(res, "title"),), (key(res, "message"),))
     b.else_()
-    b.add("notification", {"WFNotificationActionTitle": name,
+    # No title: iOS already shows the shortcut's name above the notification
+    b.add("notification", {
                            "WFNotificationActionBody": b.tok(b.t("Saved: "), key(res, "title")),
                            "WFNotificationActionSound": False})
     b.if_(as_text(key(res, "message")), HAS_VALUE)

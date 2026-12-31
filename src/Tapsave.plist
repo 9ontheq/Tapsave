@@ -14,7 +14,7 @@
 				<key>UUID</key>
 				<string>70197360-34F7-5E34-8C3B-0E5931F5A59F</string>
 				<key>WFCommentActionText</key>
-				<string>Tapsave 2.2.1
+				<string>Tapsave 2.2.2
 Shortcut for Tapsave (https://github.com/9ontheq/Tapsave).
 Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			</dict>
@@ -33,7 +33,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>2.2.1</string>
+						<string>2.2.2</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -16790,8 +16790,6 @@ Older iOS: Save to Files, open the file in GarageBand, then Share &gt; Ringtone.
 				</dict>
 				<key>WFNotificationActionSound</key>
 				<false/>
-				<key>WFNotificationActionTitle</key>
-				<string>Tapsave</string>
 			</dict>
 		</dict>
 		<dict>

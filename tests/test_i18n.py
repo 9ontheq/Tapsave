@@ -132,7 +132,7 @@ class JapaneseShortcutTest(unittest.TestCase):
         ev = Sim(WF_JA, input=shortcut.encode_payload(res), files={"/g/Song.m4a": b"x"}).run()
         dialogs = [e for e in ev if e[0] in ("alert", "notification")]
         self.assertEqual(dialogs[0][1], "着信音に設定")
-        self.assertEqual(dialogs[-1], ("notification", "Tapsave-ja", "保存しました: Song"))
+        self.assertEqual(dialogs[-1], ("notification", "", "保存しました: Song"))
 
     def test_built_file_is_up_to_date(self):
         with open(os.path.join(bs.SRC, "Tapsave-ja.plist"), "rb") as f:

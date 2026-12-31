@@ -44,7 +44,7 @@ class ResultTest(unittest.TestCase):
     def test_saved_video(self):
         ev = run_result(shortcut.make_result("ok", "", title="Me at the zoo", files=[self.entry("zoo.mp4")]))
         self.assertIn(("savetocameraroll", "zoo.mp4"), ev)  # the real name, not the path
-        self.assertEqual(dialogs(ev), [("notification", "Tapsave", "Saved: Me at the zoo")])
+        self.assertEqual(dialogs(ev), [("notification", "", "Saved: Me at the zoo")])
         self.assertEqual(ev[-1], ("stop",))
 
     def test_save_destinations(self):
@@ -77,7 +77,7 @@ class ResultTest(unittest.TestCase):
     def test_partial_shows_the_note(self):
         ev = run_result(shortcut.make_result("partial", "Some downloads failed:\nx", title="2 items",
                                              files=[self.entry("a.mp4")]))
-        self.assertEqual(dialogs(ev), [("notification", "Tapsave", "Saved: 2 items"),
+        self.assertEqual(dialogs(ev), [("notification", "", "Saved: 2 items"),
                                        ("alert", "Note", "Some downloads failed:\nx")])
 
     def test_no_empty_note(self):
@@ -104,7 +104,7 @@ class ResultTest(unittest.TestCase):
         titles = [d[1] for d in dialogs(run_result(res))]
         self.assertEqual(titles, ["Test 1 of 3: result received",
                                   "Test 2 of 3: got the file from a-Shell", "Test 3 of 3: saved",
-                                  "Test 2 of 3: got the file from a-Shell", "Test 3 of 3: saved", "Tapsave"])
+                                  "Test 2 of 3: got the file from a-Shell", "Test 3 of 3: saved", ""])
 
     def test_real_selftest_result(self):
         with tempfile.TemporaryDirectory() as d:
@@ -135,7 +135,7 @@ class ResultTest(unittest.TestCase):
         ev = run_result(shortcut.make_result("ok", "", title="Ringtone",
                                              files=[self.entry("Song (ringtone).m4a", "ringtone")]))
         self.assertEqual(dialogs(ev), [("alert", "Set as ringtone", bs.RINGTONE_HOWTO),
-                                       ("notification", "Tapsave", "Saved: Ringtone")])
+                                       ("notification", "", "Saved: Ringtone")])
         self.assertIn(("share", "Song (ringtone).m4a"), ev)
 
     def test_shortcut_update_offer(self):
@@ -178,7 +178,7 @@ class BackgroundTest(unittest.TestCase):
         self.assertIn(" --progress;", long_cmd)
         self.assertNotIn("--shortcut", long_cmd)  # nothing to call back
         self.assertIn(("savetocameraroll", "zoo.mp4"), ev)
-        self.assertEqual(dialogs(ev)[-1], ("notification", "Tapsave", "Saved: Zoo"))
+        self.assertEqual(dialogs(ev)[-1], ("notification", "", "Saved: Zoo"))
 
     def test_background_error_is_shown(self):
         res = shortcut.make_result("error", "Download failed:\nboom", title="Saving video")
