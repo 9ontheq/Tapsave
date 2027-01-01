@@ -14,7 +14,7 @@
 				<key>UUID</key>
 				<string>70197360-34F7-5E34-8C3B-0E5931F5A59F</string>
 				<key>WFCommentActionText</key>
-				<string>Tapsave-ja 2.2.3
+				<string>Tapsave-ja 2.2.4
 Shortcut for Tapsave (https://github.com/9ontheq/Tapsave).
 Keep the name "Tapsave-ja": a-Shell calls this shortcut back by name.</string>
 			</dict>
@@ -33,7 +33,7 @@ Keep the name "Tapsave-ja": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>2.2.3</string>
+						<string>2.2.4</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -3583,7 +3583,7 @@ Keep the name "Tapsave-ja": a-Shell calls this shortcut back by name.</string>
 				<integer>0</integer>
 				<key>WFMenuItems</key>
 				<array>
-					<string>📱 SNS（TikTok、Instagram、X）</string>
+					<string>🎬 動画・写真を保存</string>
 					<string>🎞 GIF として保存</string>
 					<string>🎵 音声を保存</string>
 					<string>🖼 サムネイルを保存</string>
@@ -3606,7 +3606,7 @@ Keep the name "Tapsave-ja": a-Shell calls this shortcut back by name.</string>
 				<key>WFControlFlowMode</key>
 				<integer>1</integer>
 				<key>WFMenuItemTitle</key>
-				<string>📱 SNS（TikTok、Instagram、X）</string>
+				<string>🎬 動画・写真を保存</string>
 			</dict>
 		</dict>
 		<dict>
@@ -3623,7 +3623,7 @@ Keep the name "Tapsave-ja": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>📱 Social (TikTok, Instagram, X)</string>
+						<string>auto</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -3652,7 +3652,7 @@ Keep the name "Tapsave-ja": a-Shell calls this shortcut back by name.</string>
 					<string>WFTextTokenAttachment</string>
 				</dict>
 				<key>WFVariableName</key>
-				<string>pick</string>
+				<string>args</string>
 			</dict>
 		</dict>
 		<dict>

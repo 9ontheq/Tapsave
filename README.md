@@ -148,7 +148,7 @@ was shared:
 | --- | --- |
 | YouTube video | Save video, Save audio, Save thumbnail, Video (quality & options), Link tools |
 | YouTube channel or playlist | Playlist, Subscribe (video), Subscribe (audio), Save only this video, Link tools |
-| TikTok, Instagram, X, Facebook, Reddit, Pinterest, Bluesky, Threads | Social, Save as GIF, Save audio, Save thumbnail, Link tools |
+| TikTok, Instagram, X, Facebook, Reddit, Pinterest, Bluesky, Threads | Save video / photos (the Social item), Save as GIF, Save audio, Save thumbnail, Link tools |
 | Any other link | Save video, Save audio, Save images, Save thumbnail, Link tools |
 | Videos or photos | Convert my videos, Share photos without location |
 

@@ -244,6 +244,13 @@ class MenuTest(unittest.TestCase):
         argv = cmd[cmd.index(" doctor ") + 1:].split(" &&")[0].split()
         self.assertEqual(cli.build_parser().parse_args(argv).b64, "")
 
+    def test_tiktok_menu_says_save_video(self):
+        ev = Sim(WF, input="https://www.tiktok.com/@a/video/1", menu=scripted({"Social media post": bs.SOCIAL_SAVE})).run()
+        items = [a["WFWorkflowActionParameters"].get("WFMenuItems") for a in WF
+                 if a["WFWorkflowActionParameters"].get("WFMenuPrompt") == "Social media post"][0]
+        self.assertEqual(items[0], "🎬 Save video / photos")
+        self.assertIn("tapsave.py auto --b64=", self.command(ev))
+
     def test_x_post_can_be_saved_as_gif(self):
         ev = Sim(WF, input="https://x.com/a/status/1", menu=scripted({"Social media post": "🎞 Save as GIF"})).run()
         self.assertIn("tapsave.py video --as-gif --b64=", self.command(ev))

@@ -620,13 +620,16 @@ def _set(value: str, name: str):
 
 
 ALL = "☰ All options"
+# In the menu for a shared post, the Social item says what it does (it saves the video, or the photos of a
+# slideshow / carousel)
+SOCIAL_SAVE = "🎬 Save video / photos"
 # Short menus for what was shared. Each entry: (kind, title, items); ALL opens the full menu.
 CONTEXT_MENUS = [
     ("youtube", "YouTube", ["🎬 Save video", "🎵 Save audio", "🖼 Save thumbnail", "🎚 Video (quality & options)",
                             "🔗 Link tools", ALL]),
     ("ytlist", "YouTube channel / playlist", ["📃 Playlist", "➕ Subscribe (video)", "🎧 Subscribe (audio)",
                                               "🎬 Save only this video", "🔗 Link tools", ALL]),
-    ("social", "Social media post", ["📱 Social (TikTok, Instagram, X)", "🎞 Save as GIF", "🎵 Save audio", "🖼 Save thumbnail",
+    ("social", "Social media post", [SOCIAL_SAVE, "🎞 Save as GIF", "🎵 Save audio", "🖼 Save thumbnail",
                                           "🔗 Link tools", ALL]),
     ("web", "Web page", ["🎬 Save video", "🎵 Save audio", "🖼 Save images", "🖼 Save thumbnail", "🔗 Link tools", ALL]),
     ("files", "Shared files", ["🎞 Convert my videos", "🛡 Share photos without location", ALL]),
@@ -637,6 +640,7 @@ CONTEXT_EXTRA = {
     "🎧 Subscribe (audio)": _set("sub add --audio-only", "args"),
     "🎬 Save only this video": _set("video", "args"),
     "🖼 Save images": _set("gallery", "args"),
+    SOCIAL_SAVE: _set("auto", "args"),
     "🎞 Save as GIF": _set("video --as-gif", "args"),  # X / Twitter GIFs are MP4s; a-Shell turns them into GIFs
 }
 # Substrings of the shared text that decide the kind; later rules win

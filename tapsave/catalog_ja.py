@@ -20,6 +20,7 @@ JA = {
     "🎬 Save only this video": "🎬 この動画だけ保存",
     "Social media post": "SNS の投稿",
     "📱 Social (TikTok, Instagram, X)": "📱 SNS（TikTok、Instagram、X）",
+    "🎬 Save video / photos": "🎬 動画・写真を保存",
     "Web page": "Web ページ",
     "🖼 Save images": "🖼 画像を保存",
     "Shared files": "共有されたファイル",

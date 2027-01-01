@@ -1,9 +1,9 @@
 {
-  "version": "2.2.3",
-  "notes": "Fewer Allow Paste prompts; runs with nothing shared work again",
+  "version": "2.2.4",
+  "notes": "The menu for a shared post says Save video / photos",
   "shortcut": {
-    "version": "2.2.3",
+    "version": "2.2.4",
     "url": "https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave.shortcut",
-    "notes": "Fewer Allow Paste prompts. Running with nothing shared and an empty clipboard no longer fails."
+    "notes": "The menu for TikTok, Instagram, X and other posts starts with Save video / photos."
   }
 }
