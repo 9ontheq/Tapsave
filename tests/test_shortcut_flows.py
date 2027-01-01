@@ -174,7 +174,7 @@ class BackgroundTest(unittest.TestCase):
         windows = [e[1] for e in ev if e[0] == "ashell"]
         self.assertEqual(windows, ["close", "long"])  # never opens a-Shell
         long_cmd = [e[2] for e in ev if e[0] == "ashell" and e[1] == "long"][0]
-        self.assertIn("tapsave.py video -q 1080 --b64 ", long_cmd)
+        self.assertIn("tapsave.py video -q 1080 --b64=", long_cmd)
         self.assertIn(" --progress;", long_cmd)
         self.assertNotIn("--shortcut", long_cmd)  # nothing to call back
         self.assertIn(("savetocameraroll", "zoo.mp4"), ev)
@@ -223,7 +223,7 @@ class MenuTest(unittest.TestCase):
         menus = [e[1] for e in ev if e[0] == "menu"]
         self.assertEqual(menus, ["YouTube", "Resolution (the closest one available is saved)"])
         cmd = self.command(ev)
-        self.assertIn("tapsave.py video -q 720 --b64 ", cmd)
+        self.assertIn("tapsave.py video -q 720 --b64=", cmd)
         self.assertIn("--shortcut Tapsave --sc-version 9.9.9", cmd)
 
     def test_every_context_menu(self):
@@ -234,26 +234,34 @@ class MenuTest(unittest.TestCase):
             ev = Sim(WF, input=url, menu=scripted({title: "🖼 Save thumbnail" if "Social" in title or "Web" in title
                                                    else "➕ Subscribe (video)"})).run()
             self.assertEqual(ev[0][:2], ("menu", title), url)
-            self.assertIn(" thumb --b64 " if "Social" in title or "Web" in title else " sub add --b64 ", self.command(ev))
+            self.assertIn(" thumb --b64=" if "Social" in title or "Web" in title else " sub add --b64=", self.command(ev))
+
+    def test_nothing_shared_and_empty_clipboard_still_parses(self):
+        from tapsave import cli
+        ev = Sim(WF, menu=scripted({"Tapsave": "⚙️ More", "More": "🩺 Diagnostics"})).run()
+        cmd = self.command(ev)
+        self.assertIn(" doctor --b64= --shortcut ", cmd)
+        argv = cmd[cmd.index(" doctor ") + 1:].split(" &&")[0].split()
+        self.assertEqual(cli.build_parser().parse_args(argv).b64, "")
 
     def test_x_post_can_be_saved_as_gif(self):
         ev = Sim(WF, input="https://x.com/a/status/1", menu=scripted({"Social media post": "🎞 Save as GIF"})).run()
-        self.assertIn("tapsave.py video --as-gif --b64 ", self.command(ev))
+        self.assertIn("tapsave.py video --as-gif --b64=", self.command(ev))
 
     def test_all_options_opens_the_full_menu(self):
         ev = Sim(WF, input="https://youtu.be/x", menu=scripted({"YouTube": "☰ All options", "Tapsave": "⚙️ More",
                                                                 "More": "🩺 Diagnostics"})).run()
         self.assertEqual([e[1] for e in ev if e[0] == "menu"], ["YouTube", "Tapsave", "More"])
-        self.assertIn(" doctor --b64 ", self.command(ev))
+        self.assertIn(" doctor --b64=", self.command(ev))
 
     def test_nothing_shared_opens_the_full_menu(self):
         ev = Sim(WF, input=None, clipboard="", menu=scripted({"Tapsave": "🎵 Save audio", "Audio": "mp3"})).run()
         self.assertEqual(ev[0][1], "Tapsave")
-        self.assertIn(" audio -a mp3 --b64 ", self.command(ev))
+        self.assertIn(" audio -a mp3 --b64=", self.command(ev))
 
     def test_copied_link_is_used(self):
         ev = Sim(WF, input=None, clipboard="https://youtu.be/x", menu=scripted({"YouTube": "🖼 Save thumbnail"})).run()
-        self.assertIn(" thumb --b64 aHR0cHM6Ly95b3V0dS5iZS94 ", self.command(ev))
+        self.assertIn(" thumb --b64=aHR0cHM6Ly95b3V0dS5iZS94 ", self.command(ev))
 
     def test_every_full_menu_item_reaches_a_command_or_stops(self):
         for item in bs.FULL_MENU:
@@ -265,7 +273,7 @@ class MenuTest(unittest.TestCase):
     def test_automation_sync(self):
         ev = Sim(WF, input="tapsave-sync").run()
         self.assertNotIn("menu", [e[0] for e in ev])
-        self.assertIn(" sync --b64 ", self.command(ev))
+        self.assertIn(" sync --b64=", self.command(ev))
 
     def test_link_tools_quick_path(self):
         payload = shortcut.encode_payload(shortcut.make_result(
@@ -280,7 +288,7 @@ class MenuTest(unittest.TestCase):
     def test_link_tools_fall_back_to_the_app(self):
         ev = Sim(WF, input="https://youtu.be/x", menu=scripted({"YouTube": "🔗 Link tools", "Link tools": "🧹 Remove tracking"}),
                  ashell=lambda c, w: "Traceback ..." if w == "close" else "").run()
-        self.assertIn(" clean --b64 ", self.command(ev))
+        self.assertIn(" clean --b64=", self.command(ev))
 
     def test_convert_shared_files(self):
         from shortcut_sim import File
@@ -288,7 +296,7 @@ class MenuTest(unittest.TestCase):
                  menu=scripted({"Shared files": "🎞 Convert my videos", "Convert": "📉 Compress to 10 MB"})).run()
         self.assertIn(("putfile", ["IMG_1.MOV"]), ev)
         self.assertNotIn(("selectphoto",), ev)
-        self.assertIn(" convert compress --target-mb 10 --inbox --b64 ", self.command(ev))
+        self.assertIn(" convert compress --target-mb 10 --inbox --b64=", self.command(ev))
 
     def test_convert_from_menu_picks_photos(self):
         ev = Sim(WF, input=None, menu=scripted({"Tapsave": "🎞 Convert my videos", "Convert": "✂️ Trim by time (no quality loss)"}),
@@ -314,7 +322,7 @@ class MenuTest(unittest.TestCase):
         self.assertEqual([d[1] for d in dialogs(ev) if d[0] == "alert"], ["Make a ringtone"])
         self.assertIn(("trim", "song.m4a"), ev)
         self.assertIn(("putfile", ["Trimmed.m4a"]), ev)
-        self.assertIn(" convert ringtone --inbox --b64 ", self.command(ev))
+        self.assertIn(" convert ringtone --inbox --b64=", self.command(ev))
 
     def test_ringtone_from_a_shared_video(self):
         from shortcut_sim import File
@@ -327,7 +335,7 @@ class MenuTest(unittest.TestCase):
     def test_ringtone_from_a_link(self):
         ev = Sim(WF, input="https://youtu.be/x", menu=scripted({"YouTube": "🎵 Save audio",
                                                                "Audio": "🔔 Make a ringtone"})).run()
-        self.assertIn(" audio -a m4a --for-ringtone --b64 ", self.command(ev))
+        self.assertIn(" audio -a m4a --for-ringtone --b64=", self.command(ev))
 
     def test_photos_without_location(self):
         from shortcut_sim import File

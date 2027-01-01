@@ -98,7 +98,9 @@ def gather_text(args) -> str:
         except (binascii.Error, ValueError):
             parts.append(args.b64)
     text = " ".join(parts)
-    if args.clip or not media.extract_urls(text):
+    # From the shortcut (--b64) the clipboard is already included when nothing was shared. Reading it
+    # again here would make iOS ask "Allow Paste" on every run.
+    if args.clip or (args.b64 is None and not media.extract_urls(text)):
         text += " " + env.read_clipboard()
     return text
 

@@ -25,6 +25,7 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 ICLOUD_RE = re.compile(r"^https://www\.icloud\.com/shortcuts/[0-9a-f]{32}/?$")
 LABELS = {"en": "iCloud link", "ja": "iCloud link (Japanese)"}
+SECTIONS = {"en": "## Install", "ja": "日本語版（Japanese）"}
 
 
 def run(cmd: list[str], **kw) -> str:
@@ -32,13 +33,15 @@ def run(cmd: list[str], **kw) -> str:
 
 
 def add_link(notes: str, url: str, lang: str = "en") -> str:
-    """Put "- iCloud link: URL" first in the Install section (pure function)."""
+    """Put "- iCloud link: URL" first in the list of that language's links (pure function)."""
     label = LABELS[lang]
     line = f"- {label}: {url}\n"
     notes = re.sub(r"^- " + re.escape(label) + r": .*\n?", "", notes, flags=re.M)
-    m = re.search(r"^## Install\n(?:.*\n)*?(?=^- )", notes, re.M)
-    if m:
-        return notes[:m.end()] + line + notes[m.end():]
+    # each language's links follow its own heading: "## Install" (English), "日本語版（Japanese）" ...
+    for head in (SECTIONS[lang], SECTIONS["en"]):  # without its own heading: in the English list
+        m = re.search(r"^" + re.escape(head) + r".*\n(?:.*\n)*?(?=^- )", notes, re.M)
+        if m:
+            return notes[:m.end()] + line + notes[m.end():]
     return notes.rstrip("\n") + ("\n\n" if notes.strip() else "") + "## Install\n\n" + line
 
 

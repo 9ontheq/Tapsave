@@ -368,6 +368,16 @@ class CliTest(TempData):
             ["video", "--b64", base64.b64encode("見て https://youtu.be/x?a=1&b='2'".encode()).decode()])
         self.assertEqual(media.extract_urls(cli.gather_text(args)), ["https://youtu.be/x?a=1&b="])
 
+    def test_clipboard_is_not_read_again_for_the_shortcut(self):
+        # the shortcut already sends the clipboard; pbpaste in a-Shell would ask "Allow Paste" every time
+        p = cli.build_parser()
+        with mock.patch.object(env, "read_clipboard", return_value="https://youtu.be/c") as clip:
+            self.assertEqual(cli.gather_text(p.parse_args(["sync", "--b64="])).strip(), "")
+            clip.assert_not_called()
+            self.assertIn("https://youtu.be/c", cli.gather_text(p.parse_args(["video"])))
+            self.assertIn("https://youtu.be/c", cli.gather_text(p.parse_args(["video", "--b64=", "--clip"])))
+        self.assertEqual(clip.call_count, 2)
+
     def test_history_and_config(self):
         cli.append_history({"time": "t", "mode": "video", "title": "A", "status": "ok", "urls": []})
         rc, sent = self.run_cli(["history"])

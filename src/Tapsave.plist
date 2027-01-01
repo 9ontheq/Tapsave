@@ -14,7 +14,7 @@
 				<key>UUID</key>
 				<string>70197360-34F7-5E34-8C3B-0E5931F5A59F</string>
 				<key>WFCommentActionText</key>
-				<string>Tapsave 2.2.2
+				<string>Tapsave 2.2.3
 Shortcut for Tapsave (https://github.com/9ontheq/Tapsave).
 Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 			</dict>
@@ -33,7 +33,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 						<key>attachmentsByRange</key>
 						<dict/>
 						<key>string</key>
-						<string>2.2.2</string>
+						<string>2.2.3</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -11991,7 +11991,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 							</dict>
 						</dict>
 						<key>string</key>
-						<string>python3 tapsave/tapsave.py ￼ --emit --no-update --b64 ￼</string>
+						<string>python3 tapsave/tapsave.py ￼ --emit --no-update --b64=￼</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -14236,7 +14236,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 							</dict>
 						</dict>
 						<key>string</key>
-						<string>dash -c 'clear; if [ -f $HOME/Documents/tapsave/tapsave.py ]; then python3 $HOME/Documents/tapsave/tapsave.py ￼ --b64 ￼ --shortcut ￼ --sc-version ￼ &amp;&amp; clear; elif curl -fsSL https://raw.githubusercontent.com/9ontheq/Tapsave/master/bootstrap.py -o $HOME/Documents/boot.py; then python3 $HOME/Documents/boot.py 9ontheq/Tapsave master --shortcut ￼; else echo; echo Could not download Tapsave from https://github.com/9ontheq/Tapsave. Check the connection, and that the repository exists and is public.; fi'</string>
+						<string>dash -c 'clear; if [ -f $HOME/Documents/tapsave/tapsave.py ]; then python3 $HOME/Documents/tapsave/tapsave.py ￼ --b64=￼ --shortcut ￼ --sc-version ￼ &amp;&amp; clear; elif curl -fsSL https://raw.githubusercontent.com/9ontheq/Tapsave/master/bootstrap.py -o $HOME/Documents/boot.py; then python3 $HOME/Documents/boot.py 9ontheq/Tapsave master --shortcut ￼; else echo; echo Could not download Tapsave from https://github.com/9ontheq/Tapsave. Check the connection, and that the repository exists and is public.; fi'</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>
@@ -14408,7 +14408,7 @@ Keep the name "Tapsave": a-Shell calls this shortcut back by name.</string>
 							</dict>
 						</dict>
 						<key>string</key>
-						<string>dash -c 'if [ -f $HOME/Documents/tapsave/tapsave.py ]; then python3 $HOME/Documents/tapsave/tapsave.py ￼ --b64 ￼ --sc-version ￼ --progress; else echo TAPSAVE_NOT_INSTALLED; fi'</string>
+						<string>dash -c 'if [ -f $HOME/Documents/tapsave/tapsave.py ]; then python3 $HOME/Documents/tapsave/tapsave.py ￼ --b64=￼ --sc-version ￼ --progress; else echo TAPSAVE_NOT_INSTALLED; fi'</string>
 					</dict>
 					<key>WFSerializationType</key>
 					<string>WFTextTokenString</string>

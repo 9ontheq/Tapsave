@@ -26,6 +26,14 @@ class AddLinkTest(unittest.TestCase):
         self.assertIn(URL, twice)
         self.assertEqual(sil.add_link(twice, URL), twice)
 
+    def test_japanese_link_goes_to_the_japanese_list(self):
+        notes = NOTES + "\n日本語版（Japanese）: Tapsave-ja.shortcut\n\n- https://github.com/o/r/releases/latest/download/Tapsave-ja.shortcut\n"
+        out = sil.add_link(sil.add_link(notes, URL), URL.replace("0", "9"), "ja")
+        en, ja = out.split("日本語版")
+        self.assertIn(f"- iCloud link: {URL}\n- https://github.com/o/r/releases/latest/download/Tapsave.shortcut", en)
+        self.assertNotIn("Japanese)", en)
+        self.assertIn("Tapsave-ja.shortcut\n\n- iCloud link (Japanese): " + URL.replace("0", "9") + "\n- https://", ja)
+
     def test_no_install_section(self):
         self.assertEqual(sil.add_link("Notes", URL), f"Notes\n\n## Install\n\n- iCloud link: {URL}\n")
 

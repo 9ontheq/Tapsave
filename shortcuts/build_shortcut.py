@@ -498,7 +498,7 @@ def item_link_tools(b: "Builder", tapsave_rel: str) -> None:
     # Quick path: run inside the a-Shell extension (no app switch) and read the result from its output
     b.setvar("b64", b.add("base64encode", {"WFEncodeMode": "Encode", "WFBase64LineBreakMode": "None",
                                            "WFInput": b.att(var("inputText"))}, "Base64 Encoded"))
-    out = b.ashell(b.tok(tapsave_rel, " ", var("args"), b.lang_arg + " --emit --no-update --b64 ", var("b64")),
+    out = b.ashell(b.tok(tapsave_rel, " ", var("args"), b.lang_arg + " --emit --no-update --b64=", var("b64")),
                    "close")
     b.if_(as_text(out), CONTAINS, "tapsave-result:")
     decode_result(b, out, "lres")
@@ -848,7 +848,7 @@ def build(name: str, repo: str, branch: str, version: str, lang: str = "en") -> 
     boot = f"https://raw.githubusercontent.com/{repo}/{branch}/bootstrap.py"
     b.setvar("cmd", b.text(
         # clear before, and after a successful run (on errors the screen stays, so the message can be read)
-        f"dash -c 'clear; if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64 ", var("b64"),
+        f"dash -c 'clear; if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64=", var("b64"),
         " --shortcut ", var("scName"), " --sc-version ", var("scVersion"), b.lang_arg + " && clear",
         f"; elif curl -fsSL {boot} -o $HOME/Documents/boot.py; then python3 $HOME/Documents/boot.py {repo} {branch}"
         + b.lang_arg + " --shortcut ", var("scName"),
@@ -863,7 +863,7 @@ def build(name: str, repo: str, branch: str, version: str, lang: str = "en") -> 
                      + LONG_MIN_ASHELL[2])
     chk = b.ashell(b.tok(a, ios, mid), "close")
     b.if_(as_text(chk), CONTAINS, "TAPSAVE_LONG")
-    long_cmd = b.text(f"dash -c 'if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64 ", var("b64"),
+    long_cmd = b.text(f"dash -c 'if [ -f {INSTALLED} ]; then python3 {INSTALLED} ", var("args"), " --b64=", var("b64"),
                       " --sc-version ", var("scVersion"), b.lang_arg + " --progress; else echo TAPSAVE_NOT_INSTALLED; fi'")
     out = b.add(LONG, {"AppIntentDescriptor": dict(LONG_DESCRIPTOR), "command": b.tok(long_cmd),
                        "keepGoing": True}, "Output")

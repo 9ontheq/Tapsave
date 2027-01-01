@@ -1,9 +1,9 @@
 {
-  "version": "2.2.2",
-  "notes": "The saved notification shows the shortcut name once",
+  "version": "2.2.3",
+  "notes": "Fewer Allow Paste prompts; runs with nothing shared work again",
   "shortcut": {
-    "version": "2.2.2",
+    "version": "2.2.3",
     "url": "https://github.com/9ontheq/Tapsave/releases/latest/download/Tapsave.shortcut",
-    "notes": "The saved notification no longer shows the shortcut name twice."
+    "notes": "Fewer Allow Paste prompts. Running with nothing shared and an empty clipboard no longer fails."
   }
 }
